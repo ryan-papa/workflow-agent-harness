@@ -185,8 +185,9 @@ PR 생성 시점에 .github/workflows/ 확인
 
 PR 머지 완료 후 통합 워크트리와 잔여 태스크 임시 워크트리를 점검·제거한다. **하네스 메타 레포는 스킵.**
 
-- 잔여 태스크 임시 워크트리(`worktrees/<통합브랜치 슬래시→대시>-T-*`) 및 통합 워크트리(`worktrees/<통합브랜치 슬래시→대시>`)에 미커밋·미푸시 변경 없으면 `git -C <서브레포 루트> worktree remove <경로>` + 필요 시 `git -C <서브레포 루트> worktree prune`
-- 미커밋·미푸시 변경 감지(또는 git이 dirty로 remove 거부) 시 **제거 보류 + 사용자 알림** (강제 `--force` 금지), 다음 `rp-dev` 진입 시 재확인
+- **0. 선행:** `git -C "<서브레포 루트>" fetch origin` 실행(실패 시 fail-closed 제거 보류 + 사용자 알림)
+- **① 잔여 태스크 임시 워크트리(`worktrees/<통합브랜치 슬래시→대시>-T-*`) 선점검:** `clean` AND `git -C "<임시워크트리>" rev-list --count <통합브랜치>..HEAD == 0`(`<통합브랜치>` 부재 시 최신 `origin/<base>..HEAD`)이면 `git -C "<서브레포 루트>" worktree remove <경로>` 실행, 미완료(`dirty` 또는 `rev-list > 0`)면 **제거 보류 + 사용자 알림**(`--force` 금지)
+- **② 통합 워크트리(`worktrees/<통합브랜치 슬래시→대시>`) 점검:** `clean` AND `git -C "<통합워크트리>" rev-list --count origin/<base>..HEAD == 0`이면 `git -C "<서브레포 루트>" worktree remove <경로>` + 필요 시 `git -C "<서브레포 루트>" worktree prune`, 미완료(`dirty` 또는 `rev-list > 0`, git remove 거부)면 **제거 보류 + 사용자 알림**(`--force` 금지), 다음 `rp-dev` 진입 시 재확인
 - 상세: [`../harness-dev.md` §워크트리 격리](../harness-dev.md)
 
 ## 완료 조건
