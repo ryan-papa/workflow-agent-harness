@@ -26,6 +26,7 @@
 핵심:
 - 사용자가 진입한 런타임이 메인
 - **리뷰 병렬**: `[4] ∥ [5]`, `[9-코드] ∥ [9-인프라]`를 동일 턴에서 `invoke_subagent`로 동시 발사하고, 두 서브에이전트의 완료 알림을 모두 수신한 뒤 판정한다(비동기 fan-in, 컨텍스트 미공유 독립 판정). 동시 발사 불가 환경이면 **순차 fallback 허용**(판정 규칙·통과 조건 동일). 한 축만 기술 실패 시 실패 축만 새 서브에이전트로 재발사(정상 축 보존)
+- **개발 병렬**: `[7]` 비충돌 `Wave`(최대 2개, 태스크 임시 워크트리 격리)는 `invoke_subagent`(`TypeName: "self"`, `Workspace: "inherit"` + 워크트리 절대경로, `swarm` 금지) 2인 동시 발사 후 메인 직렬 머지·검증(불가 시 순차 fallback). SSOT: [`docs/harness-dev.md`](./docs/harness-dev.md)
 - **[9-인프라]**: SQL·Redis·비동기·직렬화·배포 5영역, **무점수 BLOCK/ASK/WARN** 판정, **정적 분석 전용(실인프라 접근 금지)**. SSOT: [`docs/harness-infra-review.md`](./docs/harness-infra-review.md)
 - 메인 셀프 채점 절대 금지 — `[4]`·`[5]`·`[9-코드]`·`[9-인프라]`·`rp-pr-review` 모두 반드시 `invoke_subagent`(`TypeName: "self"`)로 독립 수행
 - **런타임 = 리뷰어**: 교차 런타임 추가 리뷰 전면 금지 (`claude`·`codex` 호출 금지)
@@ -75,6 +76,7 @@ Claude·Codex 요소는 Antigravity에서 아래처럼 해석한다.
 |------------|-----------------|
 | `/rp-*` 슬래시 명령 | `.agents/skills/rp-*/SKILL.md` (원본: `docs/skills/rp-*.md`) |
 | 리뷰 서브에이전트 | `invoke_subagent` (`TypeName: "self"`, 읽기·분석 전용 프롬프트) |
+| `[7]` 병렬 개발 서브에이전트 | `invoke_subagent` (`TypeName: "self"`, `Workspace: "inherit"` + 명시적 서브레포 워크트리 경로, 최대 2인, `swarm` 금지, 불가 시 순차 fallback) |
 | 재리뷰 · 조건부 재검증 | 반드시 **새 `invoke_subagent`** 호출 — 부모 → 이전 리뷰어 `send_message` 재호출 금지 |
 | 서브에이전트 결과 반환 | 서브에이전트 → 부모 `send_message` 텍스트 회신 필수 허용 (파일·artifact 생성 금지) |
 | `[9-인프라]` 접근 제약 | 정적 분석 전용 — DB·Redis·k8s·브로커·MCP DB 도구 접근 전면 금지 |

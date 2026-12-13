@@ -24,6 +24,7 @@
 핵심:
 - 사용자가 진입한 런타임이 메인
 - **리뷰 병렬**: `[4] ∥ [5]`, `[9-코드] ∥ [9-인프라]` 동시 발사 (컨텍스트 미공유 독립 판정). Codex-Lead 는 `spawn_agent` 동시 발사 불가 시 **순차 fallback 허용** — 판정 규칙·통과 조건 동일, 병렬 여부는 통과 조건 아님
+- **개발 병렬**: `[7]` 비충돌 `Wave`(최대 2개, 태스크 임시 워크트리 격리)는 `spawn_agent` 2인 동시 발사 + 메인 직렬 머지·검증. 동시 발사 불가 시 순차 fallback 허용. SSOT: [`docs/harness-dev.md`](./docs/harness-dev.md)
 - **[9-인프라]**: SQL·Redis·비동기·직렬화·배포 5영역, **무점수 BLOCK/ASK/WARN** 판정, **정적 분석 전용(실인프라 접근 금지)**. SSOT: [`docs/harness-infra-review.md`](./docs/harness-infra-review.md)
 - 메인 셀프 채점 절대 금지 — 모든 채점은 해당 런타임의 서브에이전트가 수행
 - **런타임 = 리뷰어**: 교차 런타임 추가 리뷰 전면 금지 (Claude-Lead · Codex-Lead · Antigravity-Lead 간 교차 호출 금지)
@@ -69,6 +70,7 @@ Claude 전용 요소는 Codex에서 아래처럼 해석한다.
 |---|---|
 | `/rp-workflow`, `/rp-amend` | 문서화된 단계 순서를 수동으로 따른다 |
 | Agent tool subagent review | `spawn_agent` 서브에이전트로 독립 채점 (메인 셀프 채점 금지) |
+| `[7]` 병렬 개발 서브에이전트 | `spawn_agent` 최대 2인(비충돌 `Wave`·임시 워크트리 격리, 불가 시 순차 fallback) |
 | `.claude` hooks | 참고 동작으로만 취급한다 |
 
 실제로 실행하지 않은 Claude 전용 명령은 실행했다고 기록하지 않는다.
