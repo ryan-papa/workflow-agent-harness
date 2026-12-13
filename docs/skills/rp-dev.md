@@ -1,5 +1,5 @@
 ---
-description: '[7] 개발. 태스크별 반복 사이클. 통합 브랜치에서 태스크 단위 구현·테스트'
+description: '[7] 개발. 태스크별 반복 사이클. 통합 워크트리 기반 구현·테스트(비충돌 Wave 최대 2병렬)'
 argument-hint: '[태스크 ID 또는 범위]'
 ---
 
@@ -12,47 +12,71 @@ argument-hint: '[태스크 ID 또는 범위]'
 - 태스크 분해 완료 후
 - `/rp-dev` 명령
 
-## 진입 시 1회 — 워크트리 + 통합 브랜치 (서브 레포 한정)
+## 진입 시 1회 — 워크트리 + 통합 브랜치 + 사전 확인 (서브 레포 한정)
 
-태스크 사이클 시작 전 1회 수행. **하네스 메타 레포는 스킵.**
+태스크 사이클 시작 전 1회 수행. **하네스 메타 레포·Lite 트랙 적용 외.** (`<서브레포 루트>` = 하네스 루트 오픈 시 `repositories/[project]`, 단독 오픈 시 `.`)
 
-1. **베이스 감지**: 유저 미지정 시 `git -C repositories/[project] ls-remote --heads origin develop|main|master` 순 첫 존재 채택. origin·후보 전무 → 중단 + 사용자 질의
-2. **최신화**: `git -C repositories/[project] fetch origin` (실패 시 중단·보고)
-3. **워크트리 생성**: 없으면 `git -C repositories/[project] worktree add worktrees/feat-[project] -b feat/[project] origin/[base]` (경로는 `-C` 대상 서브레포 기준 → `repositories/[project]/worktrees/feat-[project]`). 메인 클론은 베이스 브랜치 유지(통합 브랜치 체크아웃 금지)
-4. **재진입**: 워크트리 존재 시 재사용 + `git fetch`. clean이면 `git merge origin/[base]` 안내(merge 방식 고정 — rebase·force-push 금지), 미커밋 변경 시 merge 강행 금지 → 경고 후 사용자 선택(중단/stash)
-5. 이후 모든 태스크 작업은 **워크트리 디렉터리에서** 진행
+1. **사전 확인**: `<서브레포 루트>/CLAUDE.md`의 `병렬 개발: 비활성` 여부 + `git -C <서브레포 루트> check-ignore -q worktrees/` 확인(미제외 시 워크트리 생성 차단 → 경고 후 서브레포 `.gitignore`에 `worktrees/` 추가 유도)
+2. **베이스 감지**: 유저 미지정 시 `git -C <서브레포 루트> ls-remote --heads origin develop|main|master` 순 첫 존재 채택. origin·후보 전무 → 중단 + 사용자 질의
+3. **최신화**: `git -C <서브레포 루트> fetch origin` (실패 시 중단·보고)
+4. **통합 워크트리 생성**: 없으면 `git -C <서브레포 루트> worktree add worktrees/<통합브랜치 슬래시→대시> -b <통합브랜치> origin/[base]`. 메인 클론은 베이스 브랜치 clean 유지(통합 브랜치 체크아웃 금지)
+5. **초기 동기화**: `[2]~[6]` 선행 단계에서 메인 클론에 생성·수정된 미커밋 워크플로우 산출물(`docs/prd/`·`docs/research/`·`docs/tasks.md`)은 통합 워크트리로 이관해 `<통합브랜치>`에 초기 커밋(신규 미추적 파일은 이동, 기존 추적 파일은 통합 워크트리 복사·커밋 확인 후 메인 클론 `git checkout --` 원복). 그 외 무관한 미커밋 변경이 메인 클론에 남아 있으면 병렬 `Wave` 발사 전 즉시 fail-closed 중단·사용자 보고
+6. **재진입 · 잔여 워크트리 점검**: 통합 워크트리 존재 시 재사용 + `git fetch`(clean이면 `git merge origin/[base]` 안내, merge 고정 — rebase·force-push 금지; 미커밋 변경 시 경고 후 사용자 선택). 잔여 `worktrees/<통합브랜치 슬래시→대시>-T-*`는 clean 제거 + 필요 시 `git worktree prune`, dirty면 보류 + 사용자 선택(`--force` 금지). 부분 완료 `Wave`·`/rp-dev T-XX` 지정 시 `Done` 스킵 + 기존 미머지 태스크 브랜치는 덮어쓰기·`-D` 금지(사용자 선택)
 
-→ 상세: [`../harness-dev.md` §워크트리 격리](../harness-dev.md)
+→ 상세: [`../harness-dev.md`](../harness-dev.md) §워크트리 격리 · §태스크별 개발 사이클
 
-## 절차 (태스크당, 워크트리 내부)
+## 절차 (`Wave` 단위)
 
-1. 통합 브랜치에서 태스크 브랜치 생성
-2. Dev Agent에 1태스크만 위임
-3. 빌드 + 테스트 직접 실행 검증 (에이전트 보고만 신뢰 금지)
-4. 유닛 테스트 작성 + 실행
-5. 통합 브랜치로 머지 + `git log` 검증
-6. 검증 통과 시 다음 태스크 자동 진행
+> `<서브레포 루트>/CLAUDE.md`에 `병렬 개발: 비활성` 선언 또는 레거시 `docs/tasks.md`(`소유 경로`·`Wave` 결측) 시 전 태스크 **순차 `Wave`** 실행. `docs/tasks.md` 상태·재분류 갱신은 **메인 전용**이며 갱신 즉시 `<통합브랜치>`에 커밋해 clean 불변식을 유지한다.
+
+### 순차 `Wave` (1개 태스크, 통합 워크트리 내부)
+
+1. `<통합브랜치>`에서 태스크 브랜치 생성
+2. 개발 서브에이전트 1인에 1태스크만 위임
+3. 메인이 직접 빌드 + 전체 테스트 실행 검증 (에이전트 보고만 신뢰 금지)
+4. 유닛 테스트 작성 + 실행 확인
+5. `<통합브랜치>`로 `--no-ff` 머지 + `git log` 검증 + `docs/tasks.md` `Done` 갱신·즉시 커밋
+6. 검증 통과 시 다음 `Wave`/태스크 자동 진행
+
+### 병렬 `Wave` (비충돌 최대 2개 태스크, 임시 워크트리 격리)
+
+1. **임시 워크트리 생성**: `<통합브랜치>` 최신 커밋에서 최대 2개 생성 (`git -C <서브레포 루트> worktree add worktrees/<통합브랜치 슬래시→대시>-T-XX -b feat/T-XX-[slug] <통합브랜치>`). 필요 시 lockfile 무변경 환경 준비(`.env` 커밋·스테이징 금지, 제거 전 로컬 시크릿 정리)
+2. **최대 2인 동시 발사**: 런타임별 개발 서브에이전트(Claude Agent 툴 / Codex `spawn_agent` / Antigravity `invoke_subagent` `TypeName: "self"`, `Workspace: "inherit"` + 워크트리 절대경로, `swarm` 금지; 불가 환경은 순차 fallback 허용)에 1태스크·워크트리 경로·허용 `소유 경로` 전달 (`소유 경로` 외·`docs/tasks.md` 수정 및 통합 브랜치 직접 조작 금지; mock/동적 포트 테스트 전제)
+3. **각자 구현·커밋**: 각 개발 서브에이전트는 자기 워크트리에서 구현·유닛 테스트 실행·태스크 브랜치 커밋 완료 후 반환
+4. **메인 직렬 머지·검증 (태스크 ID 순, 1개씩)**:
+   - (a) 4단계 머지 전 검사: ① 메인 클론·통합 워크트리 clean ② 태스크 워크트리 clean + 커밋 ≥1 ③ `git diff --no-renames --name-only <통합브랜치>...<태스크브랜치>` ④ 소유 경로 외·`docs/tasks.md` 변경 0건
+   - (b) `PRE_MERGE_SHA=$(git rev-parse HEAD)` 기록 후 `git merge --no-ff feat/T-XX-[slug]`
+   - (c) **메인이 직접 빌드 + 전체 테스트 실행 검증** (에이전트 보고만 신뢰 금지)
+   - (d) `git log <통합브랜치> --oneline -3` 확인
+   - (e) 통과 시 임시 워크트리 제거(`git -C <서브레포 루트> worktree remove worktrees/<통합브랜치 슬래시→대시>-T-XX`) + **통합 워크트리**(`HEAD`=`<통합브랜치>`)에서 선택적 `git branch -d feat/T-XX-[slug]`(`-D` 금지) 및 `docs/tasks.md` `Done` 갱신·즉시 커밋
+5. **충돌·실패·경합 처리** (SSOT [`../harness-dev.md`](../harness-dev.md) §충돌·실패·재진입 처리):
+   - **소유 경로 위반:** Surgical 위반은 `BASE_SHA`+`git rm` 안전 원복 후 재투입; 불가피 공용 파일은 `docs/tasks.md` 순차 재분류·즉시 커밋 후 직렬 머지·잔여 워크트리 재검증
+   - **통합 실패 (`4(c)`):** `PRE_MERGE_SHA` 3조건(원격 미푸시 포함) 확인 후 `git reset --merge "$PRE_MERGE_SHA"`(미충족 시 fail-closed). 1번째 실패 시 2번째 먼저 머지 확보, 1·2번째 공통으로 실패 워크트리에 `git merge <통합브랜치>` 반영 후 재투입(최대 3회)
+   - **예상 외 충돌:** 통합 워크트리 `git merge --abort` → 필요 시 `docs/tasks.md` 소유 경로 갱신·즉시 커밋 → 새 개발 서브에이전트가 안전 충돌만 해소(최대 3회)
+   - **포트·락 경합:** 3회 재시도 소진 없이 즉시 순차 fallback 전환 + `병렬 개발: 비활성` 권고 출력
 
 ## 절대 규칙
 
 - **에이전트당 1태스크만 위임**
+- **동시 실행 개발 서브에이전트 최대 2개** (비충돌 `Wave` 한정; `소유 경로` 외·`docs/tasks.md` 수정 및 통합 브랜치 직접 조작 **금지**)
 - 테스트 코드 없이 커밋/머지 **금지**
-- 테스트·빌드 미통과 시 다음 태스크 진행 **금지**
+- 테스트·빌드 미통과 시 다음 `Wave`/태스크 진행 **금지**
+- `[7]→[8]` 전환 전 잔여 태스크 임시 워크트리(`worktrees/<통합브랜치 슬래시→대시>-T-*`) **0개 필수** (dirty 잔존 시 QA 진입 차단 + 사용자 보고)
 - "급해서", "간단해서" 등 어떤 이유로도 예외 **불가**
 
 ## 테스트 규칙
 
 - 비즈니스 로직·DB 접근 중심 (trivial 코드 제외)
 - 프론트엔드: 빌드 통과 + 컴포넌트 렌더링 테스트
-- 실패 시 Dev Agent 자동 수정 (최대 3회)
+- 실패 시 새 개발 서브에이전트 자동 수정 (최대 3회; 포트·락 경합은 3회 소진 전 즉시 순차 fallback)
 - **변경 영향 범위 테스트 필수**: 요청 기능뿐 아니라 그 변경으로 함께 수정·영향받은 다른 영역(호출처·재사용 모듈·인접 분기 등)에도 회귀 테스트 추가. "요청 기능만 통과 = 테스트 작성 끝" 금지
 
 ## 태스크 완료 체크
 
+- [ ] 소유 경로 외·`docs/tasks.md` 무단 변경 0건 (병렬 `Wave`)
 - [ ] 테스트 코드 작성됨
-- [ ] 테스트 전체 통과
-- [ ] 빌드 성공
-- [ ] 통합 브랜치 머지 + git log 검증
+- [ ] 메인이 직접 테스트 전체 통과·빌드 성공 확인
+- [ ] 통합 브랜치 직렬 머지 + `git log` 검증 + 임시 워크트리 제거(병렬 시) + `docs/tasks.md` 갱신 커밋
 
 ## 스펙 변경 시
 
@@ -61,6 +85,7 @@ argument-hint: '[태스크 ID 또는 범위]'
 ## 완료 조건
 
 - 전체 태스크 완료
+- 해당 통합 브랜치 잔여 태스크 임시 워크트리(`worktrees/<통합브랜치 슬래시→대시>-T-*`) **0개** 확인
 
 ## ▶ 자동 전환
 

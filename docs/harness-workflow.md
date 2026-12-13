@@ -14,9 +14,9 @@
 ▶ [4] 기획 리뷰 ∥ [5] 엔지니어링 리뷰  → /rp-plan-review ∥ /rp-eng-review
      (병렬 동시 발사, 축별 최대 3회)
   ↓ 양축 통과 시 바로 개발 진입 (사용자 승인 생략)
-▶ [6] 태스크 분해                   → /rp-task
+▶ [6] 태스크 분해 (의존성·소유 경로·Wave) → /rp-task
   ↓
-▶ [7] 개발 (태스크별 반복)           → /rp-dev
+▶ [7] 개발 (비충돌 Wave 최대 2병렬)     → /rp-dev
   ↓
 ▶ [8] QA / 콘텐츠 검수              → /rp-qa
   ↓
@@ -45,8 +45,8 @@
 | 3 | PRD 작성 | [`skills/rp-prd.md`](skills/rp-prd.md) |
 | 4 | 기획 리뷰 (∥ 5) | [`skills/rp-plan-review.md`](skills/rp-plan-review.md) |
 | 5 | 엔지니어링 리뷰 (∥ 4) | [`skills/rp-eng-review.md`](skills/rp-eng-review.md) |
-| 6 | 태스크 분해 | [`skills/rp-task.md`](skills/rp-task.md) |
-| 7 | 개발 | [`skills/rp-dev.md`](skills/rp-dev.md) |
+| 6 | 태스크 분해 (연관관계·Wave) | [`skills/rp-task.md`](skills/rp-task.md) |
+| 7 | 개발 (비충돌 최대 2병렬) | [`skills/rp-dev.md`](skills/rp-dev.md) |
 | 8 | QA / 콘텐츠 검수 | [`skills/rp-qa.md`](skills/rp-qa.md) |
 | 9 | 코드 리뷰 (∥ 인프라) | [`skills/rp-code-review.md`](skills/rp-code-review.md) |
 | 9 | 인프라 리뷰 (∥ 코드) | [`skills/rp-infra-review.md`](skills/rp-infra-review.md) |
@@ -73,7 +73,7 @@
 | 구간 | 자동 진입 조건 | 중단 조건 |
 |------|--------------|----------|
 | [4]∥[5] 리뷰→[6] | **양축** 점수 통과 시 자동 | 축별 3회 미달 시 자동 중단 + **사용자 결정 요청** (강행/재설계/중단) |
-| [7]→[8] 개발→QA | 전체 태스크 완료+빌드 통과 시 자동 | 빌드/테스트 실패 |
+| [7]→[8] 개발→QA | 전체 태스크 완료+빌드 통과+잔여 임시 워크트리 0개 시 자동 | 빌드·테스트 실패·충돌 한도 초과·dirty 워크트리 잔존 |
 | [8]→[9] QA→코드리뷰 | QA 통과 시 자동 | QA 3회 실패 |
 | [9]→[10] 코드∥인프라 리뷰→산출물 | **양축** 통과(코드 점수 + 인프라 BLOCK·미해결 ASK 0건) 시 자동 | 공통 **5회** 미달 시 자동 중단 + 사용자 결정 요청. 인프라 **ASK 발생 시 중단 + 사용자 결정** |
 | [10]→[11] 산출물→커밋·PR | 산출물 보고 후 자동 ("산출물 보고 완료, 커밋·PR 자동 진행합니다" 출력) | — |

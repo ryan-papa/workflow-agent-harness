@@ -104,7 +104,7 @@ workflow-agent-harness/
 │   └── [project]/
 │       ├── CLAUDE.md
 │       ├── README.md
-│       ├── worktrees/[통합브랜치명]/  # 통합 브랜치별 워크트리 (서브레포 내부 격리, 서브레포 .gitignore 제외)
+│       ├── worktrees/               # 통합 브랜치 및 병렬 태스크 임시 워크트리 (서브레포 내부 격리, 서브레포 .gitignore 제외)
 │       └── docs/prd/
 ├── .gitignore
 ├── .agents/                   # Antigravity 워크스페이스 스킬(`.agents/skills/`) · 훅(`.agents/hooks.json`)
@@ -136,7 +136,7 @@ workflow-agent-harness/
 | 단계 | 스킬 | 내용 |
 |:----:|------|------|
 | 1~5 | `rp-init` ~ `rp-eng-review` | 초기화 → 구체화 → PRD → **기획리뷰 ∥ 엔지리뷰 병렬**(각각 독립 서브에이전트, 동시 발사) | [`harness-prd.md`](docs/harness-prd.md) |
-| 6~7 | `rp-task`, `rp-dev` | 태스크 분해 → 개발 | [`harness-dev.md`](docs/harness-dev.md) |
+| 6~7 | `rp-task`, `rp-dev` | 태스크 분해(연관관계·소유 경로·Wave) → 개발(비충돌 Wave 최대 2병렬, 메인 직렬 머지·검증) | [`harness-dev.md`](docs/harness-dev.md) |
 | 8 | `rp-qa` | QA / 콘텐츠 검수 | [`harness-qa.md`](docs/harness-qa.md) |
 | 9 | `rp-code-review` ∥ `rp-infra-review` | **코드 리뷰(7항목 점수제) ∥ 인프라 리뷰(SQL·Redis·비동기·직렬화·배포, 무점수 BLOCK/ASK/WARN)** 병렬. 공통 **최대 5회** | [`harness-code-review.md`](docs/harness-code-review.md) · [`harness-infra-review.md`](docs/harness-infra-review.md) |
 | 10 | — | 산출물 보고 → 커밋·PR 자동 진행 | [`harness-ship.md`](docs/harness-ship.md) |

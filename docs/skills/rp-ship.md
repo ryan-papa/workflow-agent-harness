@@ -183,9 +183,9 @@ PR 생성 시점에 .github/workflows/ 확인
 
 ## 워크트리 정리 (서브 레포 한정)
 
-PR 머지 완료 후 통합 브랜치 워크트리 제거. **하네스 메타 레포는 스킵.**
+PR 머지 완료 후 통합 워크트리와 잔여 태스크 임시 워크트리를 점검·제거한다. **하네스 메타 레포는 스킵.**
 
-- 워크트리에 미커밋·미푸시 변경 없으면 `git -C repositories/[project] worktree remove worktrees/[branch 슬래시→대시]` (예: `feat/[project]` → `worktrees/feat-[project]`)
+- 잔여 태스크 임시 워크트리(`worktrees/<통합브랜치 슬래시→대시>-T-*`) 및 통합 워크트리(`worktrees/<통합브랜치 슬래시→대시>`)에 미커밋·미푸시 변경 없으면 `git -C <서브레포 루트> worktree remove <경로>` + 필요 시 `git -C <서브레포 루트> worktree prune`
 - 미커밋·미푸시 변경 감지(또는 git이 dirty로 remove 거부) 시 **제거 보류 + 사용자 알림** (강제 `--force` 금지), 다음 `rp-dev` 진입 시 재확인
 - 상세: [`../harness-dev.md` §워크트리 격리](../harness-dev.md)
 
