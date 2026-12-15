@@ -120,6 +120,7 @@
 - **feat 브랜치 직행 배포 금지**: 모든 배포는 `rp-ship` 경유 (PR → CI → main 머지 → 배포). feat/통합 브랜치 상태로 프로덕션 프로세스 기동·노출 금지. 단, 로컬 개발 서버(`uvicorn --reload`)는 예외
 - **`main` 직접 수정 금지**: `main` 브랜치에서 docs·CLAUDE.md·스킬·settings 수정 감지 시 즉시 중단 + feat 브랜치 전환 요구
 - **`rp-ship` 스킬 호출 필수**: 커밋·PR·머지·배포는 수동 `git`/`gh` 우회 없이 `rp-ship` 스킬 경유. 단, `rp-ship` 스킬 내부 절차로 명시된 명령은 예외
+  - **`rp-dev` 로컬 git 예외**: 불변 조건 **push·PR·원격 갱신 없음** AND **ref 변경 명령(commit·merge·reset)의 HEAD ∉ trunk**(trunk = default·develop·main·master) 충족 시 `rp-dev`·`harness-dev.md` 에 명시된 로컬 git 명령(태스크 → 통합 `--no-ff` 직렬 머지 포함)은 예외. 원격 반영은 `rp-ship` 단독. 명령 목록 SSOT: [`harness-dev.md`](harness-dev.md) §브랜치 전략
 - **`rp-ship` 자동 머지 가드 3종 AND**: 모두 충족 시에만 자동 머지 (단, **컨플릭트 선행 가드를 (a) 이전에 먼저 통과** — 위 "컨플릭트 선행 가드" 조항)
   - (a) CI 모든 체크 SUCCESS — **동기 검증 의무**. CI 있음 시 `gh pr checks <num> --watch` 종결 대기 후 재호출 exit 0 + pending/queued/in_progress/fail 0건 검증. **`gh pr merge --auto` 어떤 형태로도 호출 금지** (단독 `--auto`/`--auto --squash`/`--auto --merge` 등 전부 차단). branch protection 정책 의존이라 인프라 결손(`Free plan` + `private repo`, required check 미지정 등) 시 즉시 머지로 fallback → 가드 무력화. 위반 사례: museum-finder PR #274 r1 / #294 / #225 / #296. CI 없음 시 (a) N/A, (b)(c) 만 평가
   - (b) PR base 정상 감지
@@ -127,10 +128,11 @@
   - 하나라도 실패 → 중단 + OPEN 유지 + 사용자 보고. `--admin`·`--no-verify`·`--auto` 우회 금지. 비상 탈출구 `RP_SHIP_MANUAL=1` 환경변수만 자동 머지 비활성 허용
 - **PR 생성 시 PRD 요약 본문 포함 필수**: `gh pr create` 본문에 PRD 요약(Full = 문제·맥락·기능 요구사항 / 간소 = 변경 이유·영향 파일·검증)을 처음부터 임베드. Full PRD·간소 PRD 모두 적용. PRD 디렉토리는 main 에 그대로 머지 (별도 삭제 commit 금지 — 정리 commit CI 재실행 비용 차단). PRD 추출 누락 시 PR 생성 차단
 - **`rp-ship` PR base 자동 감지 게이트**: 통합 브랜치 선언 감지 → `--base` 주입
-  - 감지 순서: (0) 메타 분기 선검사 (PRD 본문 frontmatter `**유형:** 하네스 메타 변경` + 간소 4섹션(`## 변경 이유`·`## 영향 파일`·`## 롤백 전략`·`## 검증`) 동시 존재 → `--base main`) → (1) `docs/tasks.md` → (2) `CLAUDE.md` → (3) repo default
+  - 감지 순서: head ∈ trunk 선검사 → (0) 메타 분기 선검사 (PRD 본문 frontmatter `**유형:** 하네스 메타 변경` + 간소 4섹션(`## 변경 이유`·`## 영향 파일`·`## 롤백 전략`·`## 검증`) 동시 존재 → `--base main`) → (1) `docs/tasks.md` → (2) `CLAUDE.md` → (3) repo default
   - 매칭 정규식: `^[\s\-\*|]*통합 브랜치:\s*`?([A-Za-z0-9/_\-]+)`?` 정확히 1건만 채택
-  - Fail-closed: 2건+ 매칭·공백 포함·원격 부재·detached HEAD·프로젝트 루트 미확인 → 중단. 느슨한 `feat/*` 추론 금지. **워크트리에서 `.git`은 파일(gitdir 포인터)이므로 루트 판정은 `.git` 디렉터리뿐 아니라 `.git` 파일도 정상 인식**
-  - **앵커 stale fallback**: 감지된 앵커 브랜치가 그 부모(앵커 `(← parent)` 표기, 미표기 시 `main`)에 **이미 완전 병합**(`origin/parent` 가 앵커 HEAD 포함; 원격 삭제 여부 무관)이면 stale → 앵커 채택 거부 후 `origin/develop → origin/main → origin/master` 순 원격 존재 첫 브랜치를 base 로 사용(통합 브랜치 생성 base 순서와 동일). 해당 앵커 문서(`docs/tasks.md`)는 동일 PR 에서 정리. fallback 후보 전무 시 fail-closed
+  - **앵커 해석**: head(실행 워크트리 현재 브랜치) = 앵커이면 **최종 통합 PR** → base = 앵커 `(← parent)`(미표기 시 `origin/develop → origin/main → origin/master` 원격 존재 첫 브랜치 = 기본 체인), head ≠ 앵커이면 앵커 = base. parent 기록은 `rp-dev` 진입 4단계. 판정표·평가 순서: [`skills/rp-ship.md`](skills/rp-ship.md) "PR base 자동 감지"
+  - Fail-closed: 2건+ 매칭·공백 포함·**최종 base** 원격 부재·base = head·head ∈ trunk(수동 `--base` 시 면제)·parent = 앵커·detached HEAD·프로젝트 루트 미확인 → 중단. 느슨한 `feat/*` 추론 금지. **워크트리에서 `.git`은 파일(gitdir 포인터)이므로 루트 판정은 `.git` 디렉터리뿐 아니라 `.git` 파일도 정상 인식**
+  - **앵커 stale fallback**: base 후보 브랜치(head ≠ 앵커의 앵커, head = 앵커의 parent)가 trunk 밖이고 trunk 에 **이미 완전 병합**(원격 삭제 시 최신 PR MERGED + headRefOid trunk 포함)이면 stale → 기본 체인을 base 로 사용 + 통지. trunk 브랜치는 stale 검사 생략. 해당 앵커 문서(`docs/tasks.md`)는 동일 PR 에서 정리 — head = 앵커는 `(← parent)` 만 교체, head ≠ 앵커는 앵커 라인 교체(Lite 생략). fallback 후보 전무·판정 불가 시 fail-closed
   - **머지된 head PR 재푸시**: head 브랜치의 기존 PR 이 MERGED/CLOSED 면 신규 PR 생성(OPEN 만 재사용). 동일 head 에 추가 커밋 푸시해도 머지된 PR 재오픈·재사용 금지
   - 우회 허용: 수동 `--base <X>`, 메타 분기 자동
   - base 리타깃 시 CI 재실행 후 자동 머지 가드 재확인

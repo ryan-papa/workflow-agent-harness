@@ -17,8 +17,9 @@ origin/[base]                        ← 베이스 (develop→main→master 순 
 | 최신화 | 통합 브랜치 생성 전 `git fetch origin`, `origin/[base]` 기준 생성 (로컬 stale 금지) |
 | 통합 브랜치 | `<통합브랜치>`(예: `feat/[project-name]`), `origin/[base]`에서 생성, **통합 워크트리에서만 체크아웃** |
 | 태스크 브랜치 | `feat/T-XX-description`, `<통합브랜치>` 최신 커밋에서 생성 (순차: 통합 워크트리 / 병렬: 임시 워크트리) |
-| 태스크 머지 | 메인이 통합 워크트리에서 태스크 → `<통합브랜치>`로 직렬 머지 (`--no-ff`) |
-| 최종 머지 | 통합 브랜치 → base (PR) |
+| 태스크 머지 | 메인이 통합 워크트리에서 태스크 → `<통합브랜치>`로 직렬 머지 (`--no-ff`, 로컬 전용 — push·PR 없음) |
+| 최종 머지 | 통합 브랜치 → base (PR, `rp-ship`). `rp-ship` 은 head = 앵커를 최종 통합 PR 로 판정해 base = 앵커 `(← <base>)` 채택 — [`skills/rp-ship.md`](skills/rp-ship.md) "PR base 자동 감지" |
+| 로컬 git 예외 (SSOT) | `rp-ship` 경유 절대 규칙의 예외. 불변 조건: **push·PR·원격 갱신 없음** AND **ref 변경 명령의 HEAD ∉ trunk**(trunk = default·develop·main·master; HEAD = 통합·태스크·Lite 핫픽스 브랜치). 대상: 커밋(초기 이관·태스크·`docs/tasks.md` 갱신·원복)·`merge --no-ff`·`merge origin/[base]`/`merge <통합브랜치>` 반영·`reset --merge`·`git rm`. 원격 무영향 관리 명령(`worktree add/remove/prune`·`branch -d`(대상 ∉ trunk)·`checkout --` 원복·`info/exclude` 갱신)은 메인 클론 실행 허용, 메인 클론 커밋 금지. 원격 반영은 `rp-ship` 단독 |
 | **base 직접 push** | **금지** — 반드시 PR 경유 |
 
 ## 워크트리 격리 (서브 레포 한정)
@@ -36,7 +37,7 @@ origin/[base]                        ← 베이스 (develop→main→master 순 
 | 통합 워크트리 생성 | `git -C <서브레포 루트> worktree add worktrees/<통합브랜치 슬래시→대시> -b <통합브랜치> origin/[base]` |
 | 병렬 임시 워크트리 생성 | `git -C <서브레포 루트> worktree add worktrees/<통합브랜치 슬래시→대시>-T-XX -b feat/T-XX-[slug] <통합브랜치>` |
 | 베이스 부재 | `origin` 리모트 없거나 develop/main/master 모두 부재 시 **중단 + 사용자 질의** (임의 로컬 fallback 금지) |
-| 재진입 · 잔여 점검 | 통합 워크트리 재사용 + `git fetch` (clean이면 `git merge origin/[base]` 안내, merge 고정 — rebase·force-push 금지; 미커밋 변경 시 경고 후 사용자 선택). 잔여 `worktrees/<통합브랜치 슬래시→대시>-T-*` 점검: `clean` AND `git -C "<임시워크트리>" rev-list --count <통합브랜치>..HEAD == 0`이면 안전 제거(`worktree remove` + 빈 로컬 브랜치 `branch -d` + 필요 시 `worktree prune`; `Done` 스킵은 `docs/tasks.md` 기준 별도 판정), 미완료(`dirty` 또는 `rev-list > 0`)면 자동 제거 보류 + 사용자 선택(`이어서 진행 / 확인 후 폐기·재생성 / 중단`, 자동 `--force`/`-D` 금지 — 상세 §충돌·실패·재진입 처리) |
+| 재진입 · 잔여 점검 | 통합 워크트리 재사용 + `git fetch` (`[base]` = 앵커 parent 표기값, 미표기 시 유저 지정 > 기본 체인 — 상세 `rp-dev` 6단계; clean이면 `git merge origin/[base]` 안내, merge 고정 — rebase·force-push 금지; 미커밋 변경 시 경고 후 사용자 선택). 잔여 `worktrees/<통합브랜치 슬래시→대시>-T-*` 점검: `clean` AND `git -C "<임시워크트리>" rev-list --count <통합브랜치>..HEAD == 0`이면 안전 제거(`worktree remove` + 빈 로컬 브랜치 `branch -d` + 필요 시 `worktree prune`; `Done` 스킵은 `docs/tasks.md` 기준 별도 판정), 미완료(`dirty` 또는 `rev-list > 0`)면 자동 제거 보류 + 사용자 선택(`이어서 진행 / 확인 후 폐기·재생성 / 중단`, 자동 `--force`/`-D` 금지 — 상세 §충돌·실패·재진입 처리) |
 | 정리 | 임시 워크트리는 태스크 직렬 머지·검증 통과 즉시 `git worktree remove` (`[7]→[8]` 전환 시 잔여 `-T-*` **0개** 필수). PR 머지 후 `rp-ship`이 **선행 `fetch origin`**(실패 시 fail-closed 보류) → ① 잔여 `-T-*`(`clean` + `<통합브랜치>..HEAD == 0`, 부재 시 `origin/<base>..HEAD`) 선점검·제거 → ② 통합 워크트리(`clean` + `origin/<base>..HEAD == 0`) 제거 + `worktree prune` 순으로 정리(미완료 시 보류 + 사용자 알림, `--force` 금지) |
 
 ## 레포 초기화 체크리스트
@@ -61,7 +62,7 @@ origin/[base]                        ← 베이스 (develop→main→master 순 
 ## 태스크 분해
 
 - 메인 에이전트가 PRD 기능 요구사항(`F-XX`) 기반으로 자동 분해 (`rp-workflow`·`rp-amend` Full 트랙 적용)
-- 태스크 목록 파일: `<서브레포 루트>/docs/tasks.md` — 상단에 **`통합 브랜치:` 앵커 헤더**(`rp-ship` PR base fail-closed 감지 키) 보존 필수
+- 태스크 목록 파일: `<서브레포 루트>/docs/tasks.md` — 상단에 **`통합 브랜치:` 앵커 헤더**(`rp-ship` PR base fail-closed 감지 키) 보존 필수. 형식 `통합 브랜치: \`<통합브랜치>\` (← <base>)` — `rp-task` 는 브랜치명만 기록, `(← <base>)` 는 `rp-dev` 진입 4단계(신규 생성)에서 실제 사용한 `origin/[base]` 로 기록(재진입 시 표기값을 `[base]` 로 채택)
 
 | 항목 | 내용 |
 |------|------|

@@ -93,7 +93,11 @@ CI 대기(가드 a) **이전**에 베이스와의 머지 컨플릭트를 검사�
 
 PR 생성/리타깃 전 **통합 브랜치 선언을 감지**해 `--base` 에 주입. `gh pr create` 기본값(레포 default branch)에 의존 금지.
 
+**용어:** **head** = `rp-ship` 실행 워크트리의 `git branch --show-current`(감지 소스도 해당 워크트리 루트 기준). **trunk** = repo default branch ∪ {`develop`, `main`, `master`}. **기본 체인** = `origin/develop → origin/main → origin/master` 원격 존재 첫 브랜치(통합 브랜치 생성 base 순서와 동일, 후보 전무 시 fail-closed).
+
 ### 감지 순서 (엄격)
+
+**전역 선검사:** head ∈ trunk → fail-closed (자동 감지·메타 분기 전 경로, 수동 `--base` 면제 — 메인 클론 실행 시 역방향 PR 차단).
 
 | # | 소스 | 규칙 | 실패 시 |
 |:-:|------|------|--------|
@@ -102,32 +106,60 @@ PR 생성/리타깃 전 **통합 브랜치 선언을 감지**해 `--base` 에 �
 | 2 | 프로젝트 `CLAUDE.md` | 동일 정규식 정확히 1건 매칭 | 2건 이상 → fail-closed / 0건 → 다음 소스 |
 | 3 | 레포 default branch | `gh repo view --json defaultBranchRef` | 결정 불가 → fail-closed |
 
-**예시 (museum-finder `docs/tasks.md`)**: `- 통합 브랜치: \`feat/mvp-v1\` · 태스크 브랜치 \`feat/T-NN-{slug}\`` → `feat/mvp-v1` 1건 매칭 → `--base feat/mvp-v1`.
+**parent 표기:** 앵커 라인 내 `\(←\s*`?([A-Za-z0-9/_\-]+)`?\s*\)` 1건(예: `통합 브랜치: \`feat/x\` (← main)`). 라인에 `(←`·`(<-` 토큰이 있는데 정규식 불일치·2건 이상·공백 포함이면 fail-closed(ASCII `(<-` 미지원). 토큰 없으면 미표기 = 기본 체인. 기록 주체는 `rp-dev` 진입 4단계([`rp-dev.md`](rp-dev.md)).
 
-### 앵커 stale fallback (감지 후 검증)
+### 앵커 해석 (소스 1·2 채택 후 분기)
 
-소스 1·2 에서 앵커 브랜치를 1건 채택한 직후, **그 앵커가 이미 부모에 병합된 stale 상태인지 검증**한다.
+| 분기 | 조건 | base 결정 |
+|------|------|-----------|
+| **A. 최종 통합 PR** | head = 앵커 (병렬 개발 흐름: 태스크 → 통합 로컬 머지 → 통합 → base PR) | 앵커 parent(미표기 시 기본 체인) → 아래 "parent 검증" |
+| **B. 앵커 = base** | head ≠ 앵커 (예: 앵커 `main` + head `feat/x`, 레거시 태스크 → 통합 PR) | 앵커. 앵커 ∈ trunk 이면 stale 검사 생략, ∉ trunk 이면 "stale 판정"(원격 부재 시 "삭제 브랜치 판정") |
 
-- **부모 결정**: 앵커 표기의 `(← parent)` 명시값, 미표기 시 `main`
-- **stale 판정**: `git fetch origin` 후 `origin/<parent>` 가 앵커 HEAD 를 포함하면(= `git log origin/<anchor>..origin/<parent>` 비어있지 않고 `origin/<parent>..origin/<anchor>` 가 **0 커밋**) 앵커는 부모에 완전 병합됨 → **stale** (원격 브랜치 삭제 여부와 무관)
-- **fallback**: stale 시 앵커 채택을 거부하고 `origin/develop → origin/main → origin/master` 순으로 **원격에 존재하는 첫 브랜치**를 `--base` 로 사용(통합 브랜치 생성 base 순서와 동일). 후보 전무 시 fail-closed
-- **앵커 정리**: 같은 PR 에서 stale 앵커 문서(`docs/tasks.md` 등)를 fallback 결과로 갱신
+**분기 A 평가 순서:** (전역 선검사 통과 후) ① parent 파싱 ② parent = 앵커 → 즉시 fail-closed ③ parent 검증 ④ 최종 base 원격 존재 확인. 앵커(head) 자체의 원격 존재·stale 검사는 생략(PR base 결정이 push 보다 선행).
+
+**parent 검증 (분기 A):** parent ∈ trunk → 채택. parent ∉ trunk(중첩 통합) + 원격 존재 → "stale 판정", stale 아니면 parent 채택(stacked PR). parent 원격 부재 → "삭제 브랜치 판정".
+
+### 앵커 stale fallback
+
+- **stale 판정 (브랜치 X ∉ trunk, 원격 존재):** `git fetch origin` 후 trunk 원소 t 중 하나에 대해 `origin/t..origin/X` **0 커밋** AND `origin/X..origin/t` **≥1 커밋** → X 는 t 에 완전 병합 = **stale**. 양방향 0 커밋(t 와 동일 tip)은 "삭제 브랜치 판정"의 merged PR 기준으로 확정, 미충족 시 X 채택
+- **삭제 브랜치 판정 (X 원격 부재):** `gh pr list --head X --state all --json state,mergedAt,headRefOid` 의 **최신 PR 1건이 MERGED 이고 headRefOid 가 trunk 에 포함** → stale, 그 외 fail-closed(미머지 폐기 브랜치 커밋 혼입 차단). 수용 위험: 최신 머지 후 동일 이름 브랜치에 추가 커밋 후 삭제 — PR diff 가 [9]·CI 를 그대로 거침
+- **fallback**: stale 시 X 채택을 거부하고 기본 체인을 `--base` 로 사용 + 1줄 통지
+- **앵커 정리**: 같은 PR 에서 앵커 문서(`docs/tasks.md` 등) 갱신 — 분기 A 는 `(← parent)` 표기만 fallback base 로 교체(앵커 브랜치명 유지), 분기 B 는 앵커 라인을 fallback 결과로 교체. **Lite 트랙은 생략**(`docs/tasks.md` 무갱신 우선)
 - **head PR 머지 상태와 독립**: 본 검증은 *base(타깃)* 측. *head* 브랜치의 기존 PR 이 MERGED/CLOSED 면 신규 PR 생성(단계 4·5, OPEN 만 재사용) — 두 축은 별개
 
-| 케이스 | 상황 | 처리 |
-|--------|------|------|
-| base stale | `C → A` 인데 `A` 가 부모에 머지됨 | fallback `develop → main → master` |
-| head PR 머지됨 | `C` 의 PR 이 MERGED 인데 `C` 에 추가 푸시 | 신규 PR 생성 (재사용 금지) |
+### 케이스 판정표
+
+| # | head | 앵커 / 상황 | 결과 base |
+|:-:|------|------|-----------|
+| 1 | `feat/x` | `feat/x (← main)` | `main` |
+| 2 | `feat/x` | `feat/x` (parent 미표기) | 기본 체인 |
+| 3 | `feat/x` | `feat/x (← feat/p)`, `feat/p` 원격 존재·미머지 | `feat/p` (stacked) |
+| 3a | `feat/x` | `feat/x (← feat/p)`, `feat/p` 원격 존재·trunk 에 병합 | stale → 기본 체인 + 통지 |
+| 3b | `feat/x` | `feat/x (← feat/p)`, 원격 삭제·최신 PR MERGED(SHA trunk 포함) | stale → 기본 체인 + 통지 |
+| 3c | `feat/x` | `feat/x (← feat/p)`, 원격 삭제·최신 PR 미머지/0건 | fail-closed |
+| 3d | `feat/x` | `feat/x (← feat/p)`, 원격 존재·trunk 와 동일 tip·merged PR 없음 | `feat/p` |
+| 4 | `feat/x` | `feat/x (← feat/x)` | fail-closed (② parent = 앵커) |
+| 4b | `feat/x` (미push) | `feat/x (← main)` | `main` (앵커 원격 검사 생략) |
+| 5 | `feat/y` | `main` | `main` |
+| 5b | `feat/y` | `main`, develop 존재·main 포함 | `main` (trunk 앵커 stale 생략) |
+| 5c | `hotfix/z` (Lite) | base 잔존 `feat/x (← main)`, `feat/x` 머지·원격 삭제 | 기본 체인 + 통지 |
+| 5d | `feat/T-02` (레거시) | `feat/mvp-v1`, 원격 존재·미머지 | `feat/mvp-v1` |
+| 6 | `main` | `feat/x` | fail-closed (head ∈ trunk) |
+| 6b | `develop` | 수동 `--base main` | `main` (오버라이드) |
+| 7 | 메타 PRD 분기 | — | `main` (분기 0) |
 
 ### 수동 오버라이드
 
-사용자가 `rp-ship --base <X>` 로 명시 전달 시 자동 감지 **비활성화**하고 `<X>` 사용. 감지 로직을 거치지 않는 유일한 우회 경로.
+사용자가 `rp-ship --base <X>` 로 명시 전달 시 자동 감지 **비활성화**하고 `<X>` 사용. 감지 로직을 거치지 않는 유일한 우회 경로. "head ∈ trunk" 검사 면제(develop → main 릴리스 PR 경로 보존), "base = head" 검사는 유지.
 
 ### Fail-closed 조건 (ship 중단, 사용자 확인 요구)
 
-- 감지된 브랜치 값에 공백/`\n` 포함
+- 감지된 브랜치·parent 값에 공백/`\n` 포함, parent 표기 형식 불일치
 - 감지 정규식이 2건 이상 매칭 (모호성)
-- 감지된 브랜치가 원격에 부재 (`git ls-remote --exit-code origin refs/heads/<base>` 실패)
+- **최종 base** 가 원격에 부재 (`git ls-remote --exit-code origin refs/heads/<base>` 실패) — 분기 A 의 앵커(head)는 검사 대상 아님
+- 최종 base = head (수동 오버라이드 포함 전 경로)
+- head ∈ trunk (전역 선검사 — 수동 `--base` 면제)
+- 분기 A parent = 앵커, 삭제 브랜치 판정 미충족
 - `HEAD` 가 detached 상태
 - 프로젝트 루트를 찾지 못함 (워크트리에서 `.git`은 **파일**(gitdir 포인터)이므로 `.git` 디렉터리·파일 모두 정상 루트로 인식)
 - 느슨한 브랜치명 추론(`feat/mvp-*` 등) 금지 — 반드시 `통합 브랜치:` 앵커 필드만 권위
