@@ -95,7 +95,7 @@ description: "[11] 커밋·PR·CI·자동머지·배포. 수동 git/gh 우회 �
 후보 추출 (추가 줄과 커밋 메시지 대상, `<base>` 는 PR base). 작성 예정 커밋 메시지와 PR 본문 파일은 같은 패턴으로 직접 확인한다:
 
 ```bash
-P='password[[:space:]]*[=:]|passwd[[:space:]]*[=:]|api[_-]?key[[:space:]]*[=:]|secret[[:space:]]*[=:]|token[[:space:]]*[=:]|@[a-z0-9.-]+[.](com|net|org|kr|io)|age1[a-z0-9]{50,}|AGE-SECRET-KEY-|BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]+|AKIA[0-9A-Z]{16}|/(Users|home)/[A-Za-z0-9._-]+|-Users-[A-Za-z0-9]+-'
+P='password[[:space:]]*[=:]|passwd[[:space:]]*[=:]|api[_-]?key[[:space:]]*[=:]|secret[[:space:]]*[=:]|token[[:space:]]*[=:]|@[a-z0-9.-]+\.(com|net|org|kr|io)|age1[a-z0-9]{50,}|AGE-SECRET-KEY-|BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]+|AKIA[0-9A-Z]{16}|/(Users|home)/[A-Za-z0-9._-]+|-Users-[A-Za-z0-9]+-'
 { git diff origin/<base>...HEAD; git diff HEAD; } | grep -E '^[+]' | grep -iE "$P"
 git log --format=%B origin/<base>..HEAD | grep -iE "$P"
 ```
