@@ -29,6 +29,7 @@ UNKNOWN_RETRIES = 5
 UNKNOWN_INTERVAL = 3
 CI_INTERVAL = 10
 CHECK_REGISTER_GRACE = 120
+DEFAULT_TIMEOUT = 480  # CI 대기 기한. 이후 재확인·머지에 실행 제한(600초)까지 여유를 둔다
 
 
 class Block(Exception):
@@ -259,7 +260,7 @@ def self_test() -> None:
     import contextlib
     import io
 
-    def result(rt: FakeRuntime, do_merge: bool = True, timeout: float = 540) -> str:
+    def result(rt: FakeRuntime, do_merge: bool = True, timeout: float = DEFAULT_TIMEOUT) -> str:
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             run(rt, "7", "main", do_merge, timeout)
@@ -326,7 +327,7 @@ def self_test() -> None:
     pending = (8, json.dumps([{"name": "a", "bucket": "pending"}]), "")
     rt = FakeRuntime(**{"gh pr checks": [pending]})
     blocked(rt, "CI_TIMEOUT")
-    assert rt.clock <= 540, rt.clock
+    assert rt.clock <= DEFAULT_TIMEOUT, rt.clock
     rt = FakeRuntime(**{"gh pr checks": [pending, pending, [{"name": "a", "bucket": "pass"}]]})
     assert result(rt) == "GUARD: MERGED" and rt.clock == 2 * CI_INTERVAL
     blocked(FakeRuntime(**{"gh pr checks": [(1, "", "HTTP 502")]}), "GH_ERROR")
@@ -374,7 +375,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("command", nargs="?", choices=["merge", "check"])
     parser.add_argument("pr", nargs="?", help="PR 번호 또는 URL")
     parser.add_argument("--base", help="기대하는 base 브랜치 (rp-ship PR base 감지 결과)")
-    parser.add_argument("--timeout", type=float, default=540, help="1회 실행 전체 기한(초). 기본 540")
+    parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT,
+                        help=f"CI 대기 기한(초). 기본 {DEFAULT_TIMEOUT}")
     parser.add_argument("--self-test", action="store_true", help="내장 픽스처 검사 실행")
     args = parser.parse_args(argv)
     if args.self_test:

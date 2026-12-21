@@ -114,7 +114,6 @@ workflow-agent-harness/
 │   ├── sync-skills.py         # Codex · Antigravity 스킬 공통 동기화 엔진
 │   ├── sync-codex-skills.py   # Codex 호환 래퍼
 │   ├── token-usage.py         # 단계별 토큰 1줄 출력 (Claude · Codex · Antigravity)
-│   ├── secret-scan.py         # 푸시 전 민감 정보 스캔 (rp-ship)
 │   └── ship-guard.py          # 자동 머지 가드 + 머지 실행 (github.com 전용)
 ├── AGENTS.md                  # Codex용 하네스 어댑터
 ├── GEMINI.md                  # Antigravity용 하네스 어댑터
