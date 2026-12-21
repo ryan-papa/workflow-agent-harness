@@ -80,11 +80,11 @@ argument-hint: '[브랜치명] [변경 요약]'
 | 발견 시 | 커밋·푸시를 멈춘다. 작업 트리에 있으면 고치고 재확인 / 미푸시 tip 커밋에 있으면 그 커밋을 다시 만든다 / tip 이 아닌 커밋이거나 이미 푸시된 커밋이면 중단 + 사용자 보고. 판단이 서지 않으면 사용자에게 보고 |
 | 기록 | 시점마다 확인 후 `민감 정보 확인: 후보 N건 · 실제 0건` 1줄 출력 |
 
-후보 추출 (추가 줄과 커밋 메시지 대상, `<base>` 는 PR base). 작성 예정 커밋 메시지와 PR 본문 파일은 같은 패턴으로 직접 확인한다:
+후보 추출 (추가 줄과 커밋 메시지 대상, `<base>` 는 PR base). 작성 예정 커밋 메시지와 PR 본문 파일은 같은 패턴으로 직접 확인한다. 후보 0건이면 grep 종료 코드 1 — 정상:
 
 ```bash
-P='password[[:space:]]*[=:]|passwd[[:space:]]*[=:]|api[_-]?key[[:space:]]*[=:]|secret[[:space:]]*[=:]|token[[:space:]]*[=:]|@[a-z0-9.-]+\.(com|net|org|kr|io)|age1[a-z0-9]{50,}|AGE-SECRET-KEY-|BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]+|AKIA[0-9A-Z]{16}|/(Users|home)/[A-Za-z0-9._-]+|-Users-[A-Za-z0-9]+-'
-{ git diff origin/<base>...HEAD; git diff HEAD; } | grep -E '^[+]' | grep -iE "$P"
+P='(password|passwd|api[_-]?key|secret|token)[A-Za-z0-9_-]*["'\'']?[[:space:]]*[=:]|@[a-z0-9.-]+\.[a-z]{2,}|age1[a-z0-9]{50,}|AGE-SECRET-KEY-|BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]+|A[KS]IA[0-9A-Z]{16}|/(Users|home)/[A-Za-z0-9._-]+|-Users-[A-Za-z0-9]+-'
+{ git diff origin/<base>...HEAD; git diff HEAD; } | grep -E '^[+]' | grep -vE '^[+]{3} (b/|/dev/null)' | grep -iE "$P"
 git log --format=%B origin/<base>..HEAD | grep -iE "$P"
 ```
 
