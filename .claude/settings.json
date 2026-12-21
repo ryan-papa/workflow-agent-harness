@@ -165,8 +165,10 @@
       "Bash(cd * && git *)"
     ],
     "deny": [
-      "Bash(gh pr merge*--admin*)",
-      "Bash(gh pr merge*--auto*)"
+      "Bash(gh pr merge*)",
+      "Bash(gh * pr merge*)",
+      "Bash(gh api*pulls/*/merge*)",
+      "Bash(gh api*mergePullRequest*)"
     ]
   }
 }

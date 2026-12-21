@@ -17,7 +17,7 @@ description: "[11] 커밋·PR·CI·자동머지·배포. 수동 git/gh 우회 �
 
 # rp-ship
 
-커밋 → PR → CI 확인 → **자동 머지(가드 3종 AND)** → 배포.
+커밋 → PR → CI 확인 → **자동 머지(가드 3종 AND, github.com 전용)** → 배포.
 
 ## 트리거
 
@@ -28,65 +28,75 @@ description: "[11] 커밋·PR·CI·자동머지·배포. 수동 git/gh 우회 �
 
 ### 자동 수행
 0. **PR base 결정 (fail-closed)**: 아래 "PR base 자동 감지" 섹션에 따라 감지. 비정상 상태는 ship 중단 후 사용자 확인 요구.
-1. **커밋**: 변경 파일만 `git add` + `git commit`
+1. **커밋**: 변경 파일만 `git add` → 민감 정보 스캔(아래 "민감 정보 스캔") → `git commit`
 2. **README 확인**: 푸시 전 README.md 가 이번 변경과 어긋나는지 확인하고, 어긋나면 수정 후 커밋 (아래 "README 확인")
-3. **푸시**: `git push -u origin [branch]`
+3. **푸시**: 민감 정보 스캔 재실행 → `git push -u origin [branch]` (이후의 모든 재푸시도 스캔 선행)
 4. **PR 상태 확인**: `gh pr list --head [branch] --state all --json number,state,baseRefName`
    - OPEN PR 존재 + base 일치 → 해당 PR 재사용
    - OPEN PR 존재 + base 불일치 → `gh pr edit <num> --base <detected-base>` 로 보정 후 **CI 재실행 대기** (base 변경은 diff 범위 재정의. 자동 머지 가드는 재실행된 CI 통과를 다시 확인)
    - MERGED/CLOSED만 존재하거나 PR 없음 → 신규 PR 생성
-5. **PR 생성/재사용**: `gh pr create --base <detected-base> ...` (제목 + 변경 요약 + 테스트 계획 + **PRD 요약 `<details>` 블록 본문에 처음부터 포함**)
+5. **PR 생성/재사용**: `gh pr create --base <detected-base> --body-file <파일> ...` — 본문은 **`--body-file` 로만** 전달한다(인라인 `--body` 는 본문 속 명령 문자열이 권한 deny 에 걸릴 수 있다). (제목 + 변경 요약 + 테스트 계획 + **PRD 요약 `<details>` 블록 본문에 처음부터 포함**)
    - PRD 유형별 추출 섹션:
      - Full PRD: `## 문제·맥락` + `## 기능 요구사항`
      - 간소 PRD (메타·Lite): `## 변경 이유` + `## 영향 파일` + `## 검증` — `## 롤백 전략`은 PRD 원본에 보존하되 PR 본문 추출 제외(의도, 운영자 내부 자료). SSOT: [`../harness-ship.md`](../../../docs/harness-ship.md) "PR 생성 시 PRD 요약 본문 포함" 표
    - **인프라 리뷰 노트**: 인프라 축 실행 시 PR 본문에 별도 섹션 추가 — (1) 판정 요약(BLOCK/ASK/WARN 건수) (2) 자문 지적 (3) 인프라 선행 작업 체크리스트. **식별 정보 일반화 의무**(호스트·계정·내부 IP 금지, 인덱스·토픽명은 역할 기술로 치환) — SSOT: [`../harness-infra-review.md`](../../../docs/harness-infra-review.md) "PR 본문 인프라 리뷰 노트"
    - 추출 검증: 필수 섹션 중 하나라도 PRD에서 누락 시 PR 생성 차단 + 사용자 보고
-   - **재사용 PR**: 단계 4 에서 OPEN PR 재사용 시, 기존 본문에 PRD 요약 `<details>` 블록 부재면 `gh pr edit <num> --body` 로 보강 (정책 변경 이전에 생성된 PR 대응). 보강 실패 시 ship 중단
+   - **재사용 PR**: 단계 4 에서 OPEN PR 재사용 시, 기존 본문에 PRD 요약 `<details>` 블록 부재면 `gh pr edit <num> --body-file` 로 보강 (정책 변경 이전에 생성된 PR 대응). 보강 실패 시 ship 중단
    - PRD 디렉토리 영구 보존 — 별도 정리 commit 금지 (CI 재실행 비용 차단)
-   - **신규 PR 생성 시에만** [`rp-pr-review.md`](../../../docs/skills/rp-pr-review.md)(하네스 사본) 1회 호출 — 생성 URL + `연동` 표식 전달(Low 생략 모드), 리뷰어 백그라운드 발사 후 단계 6·7 병행, **단계 8 머지 전 결과 출력**(최대 30분). 결과는 출력만 — 반영·머지 중단·가드 영향 없음. 재사용 PR 미호출
-### 컨플릭트 선행 가드 (CI 대기 이전 필수)
-6. **컨플릭트 선검사·해소** — 가드 (a) CI 대기 **이전에** 실행한다. 컨플릭트가 있으면 `pull_request` 기반 체크가 트리거되지 않아 가드 (a)의 `gh pr checks --watch` 가 무한 대기·오판하므로 선행한다. 상세 절차는 아래 "컨플릭트 선행 가드" 섹션 SSOT. (실제 CI 통과 대기는 가드 (a)에서 수행 — 본 단계는 머지 가능 상태만 확정)
+   - **신규 PR 생성 시에만** [`rp-pr-review.md`](../../../docs/skills/rp-pr-review.md)(하네스 사본) 1회 호출 — 생성 URL + `연동` 표식 전달(Low 생략 모드), 리뷰어 백그라운드 발사 후 다음 단계로 진행한다. **머지는 리뷰 결과를 기다리지 않는다** — 결과가 ship 완료 전에 오면 그때, 이후에 오면 도착 시점에 출력한다(백그라운드 통지가 없는 런타임은 머지 뒤에 리뷰를 실행·출력). 결과는 출력만 — 반영·머지 중단·가드 영향 없음. 재사용 PR 미호출
+### 자동 머지 (가드 스크립트)
+6. **가드 + 머지**: `python3 <하네스 루트>/scripts/ship-guard.py merge <num> --base <detected-base>` 를 **명령 실행 제한 600초**로 호출한다. 스크립트가 호스트 → PR 상태·base → mergeable → CI → 재확인을 차례로 판정하고, 전부 통과하면 같은 프로세스에서 머지(`--merge --delete-branch`, 검증한 head 커밋 고정)한다. 마지막 줄 `GUARD: MERGED` = 머지 완료.
+   - **자동 머지 가드 3종 AND**: (a) CI 모든 체크 통과 — 워크플로우가 0건이면 통과로 취급(사용자 질문·통지 없음) (b) base = PR base 감지 결과 (c) `MERGEABLE`. 호스트 검사(아래 "github.com 전용")는 그 선행 조건
+   - **⛔ 에이전트는 `gh pr merge` 를 직접 호출하지 않는다** — `--auto`·`--admin`·`--no-verify` 를 포함한 어떤 형태로도, `gh api` 머지 엔드포인트나 셸로 감싼 호출로도 금지. 머지는 가드 스크립트만 실행한다 (Claude Code 는 `.claude/settings.json` deny 로도 차단)
+   - **하네스 루트**: 환경변수 `RP_HARNESS_ROOT`, 없으면 대상 레포 루트에서 위로 올라가며 `scripts/ship-guard.py` 가 있는 첫 디렉터리. 대상 레포를 작업 디렉터리로 두고 호출한다. **스크립트를 찾지 못하면 푸시·머지를 중단하고 보고**한다
+   - `GUARD: BLOCK — <코드>` 면 아래 표대로 한다. 사용자가 "그냥 가" 등 강제 진행을 지시해도 같다
 
-### 자동 머지 (가드 3종 AND)
-7. **자동 머지 안전 가드** — 단계 6 컨플릭트 선행 가드 통과 후, 모두 충족 시에만 진행:
-   - (a) **⛔ CI 모든 체크 SUCCESS — 동기 검증 의무 (3단계 강제)**
-     - **CI 있음**(`.github/workflows/` 1건 이상): 아래 3단계 **모두 통과 전에는 `gh pr merge` 호출 자체 금지**
-       1. `gh pr checks <num> --watch` 종결 대기 (모든 체크가 종결 상태로 진입할 때까지 blocking)
-       2. 종결 후 `gh pr checks <num>` 재호출 → **exit 0**
-       3. 재호출 출력에 `pending`·`queued`·`in_progress`·`fail` 단어 **0건** (검증 grep)
-     - **CI 없음**(`.github/workflows/` 0건): (a) **통과로 취급** — 사용자 질문·통지 없이 (b)(c) 만 평가 후 진행
-   - (b) PR base 자동 감지 또는 메타 분기 결과 정상 (fail-closed 통과)
-   - (c) `gh pr view <num> --json mergeable` 가 `MERGEABLE`
+   | 코드 | 뜻 | 후속 동작 |
+   |------|----|----------|
+   | `HOST` | github.com 아님·판정 불가(PR 조회 실패 포함) | 아래 "github.com 전용" — 스크립트가 출력한 사유 줄을 함께 보고 |
+   | `CONFLICT` | 베이스와 충돌 | 아래 "컨플릭트 자동 해소" 1회 → 재푸시 → 가드 재실행. 2회째면 중단 + 보고 |
+   | `CI_TIMEOUT` | 1회 실행 기한(540초) 초과 | 가드 재실행 — 최대 3회, 초과 시 중단 + 보고 |
+   | `STATE` · `BASE` · `MERGEABLE_UNKNOWN` · `CI_FAIL` · `CI_NO_CHECKS` · `HEAD_MOVED` · `MERGE_FAILED` · `GH_ERROR` | 그 외 | 자동 머지 중단 + PR OPEN 유지 + 사용자 즉시 보고 |
 
-   **하나라도 실패 → 자동 머지 중단 + PR 상태 OPEN 유지 + 사용자 즉시 보고**. 사용자가 "그냥 가" 등 강제 진행 지시해도 정책 유지 (비상 탈출구는 `RP_SHIP_MANUAL=1` 환경변수 단 1가지).
+   `CI_NO_CHECKS` = 워크플로우는 있는데 이 PR 에 체크가 붙지 않음(통합 브랜치 대상 PR, `pull_request` 트리거 없는 워크플로우). 에이전트는 머지하지 않고 보고만 한다.
 
-   **⛔ 절대 금지 패턴 (어떤 형태로도)**:
-   - `gh pr merge --auto`, `gh pr merge --auto --squash`, `gh pr merge --auto --merge` 등 `--auto` 가 포함된 모든 호출
-   - `gh pr merge --admin`, `--no-verify` 우회
-   - 가드 통과 전 `gh pr merge` 호출 (3단계 검증 누락)
-
-   **⛔ 위반 시 즉시 revert + 회고 의무**: CI 미통과 상태에서 머지 발생 시
-   1. 즉시 `git revert <merge-sha>` 으로 revert PR 생성 → 즉시 머지 (revert 자체는 가드 통과 검증 후)
+   **⛔ 위반 시 즉시 revert + 회고 의무**: 가드를 거치지 않은 머지가 발생하면
+   1. 즉시 `git revert <merge-sha>` 로 revert PR 생성 → 가드 스크립트로 머지
    2. 배포 진행 중이면 `gh run cancel <run-id>` 로 배포 중단 / 이미 배포 완료면 롤백
    3. `docs/research/<YYYYMMDD>_merge_violation_<feature>.md` 회고 노트 작성 (위반 경위 + 회귀 가드 추가안)
 
-   **사례** (회귀 방지 트래커): museum-finder PR #274 r1 / #294 / #225 / #296 — 모두 `--auto` 단독 호출로 인프라 결손 환경(Free + private)에서 즉시 머지 fallback 발생.
-
 ### 머지·배포
-8. **머지 실행**: `gh pr merge <num> --merge --delete-branch` (전략 `--merge` 고정, **`--auto` 금지** — 가드 (a) 는 단계 7 에서 동기 검증 완료 후 호출이라 즉시 머지)
-9. **배포 확인**: 배포 워크플로우 완료 대기 + 결과 보고
+7. **배포 확인**: 배포 워크플로우 완료 대기 + 결과 보고
+
+### github.com 전용
+
+저장소 호스트가 `github.com` 일 때만 머지한다. 가드는 PR URL·`origin` 원격·`GH_HOST` 가 전부 `github.com` 인지 대조한다.
+
+- `GUARD: BLOCK — HOST` 면 **에이전트는 어떤 경로로도 머지하지 않는다** — `rp-ship` 안팎, 사용자의 머지 요청, `RP_SHIP_MANUAL=1` 승인 경로 모두 포함
+- **"머지할까요?" 등 확인 질문도 하지 않는다.** CI 를 기다리지 않고 PR URL 을 보고한 뒤 `✓ [11] PR 생성 완료 — github.com 외 호스트는 머지 미지원` 을 출력하고 끝낸다
+- 배포 확인·워크트리 정리는 하지 않는다(사용자 머지 뒤의 워크트리 정리는 다음 `rp-dev` 진입 시 재확인)
 
 ### 비상 탈출구
 
-환경변수 `RP_SHIP_MANUAL=1` 설정 시 자동 머지 비활성. CI 통과 후 PR URL 보고 → 사용자 승인 대기 → 승인 시 `gh pr merge <num> --merge --delete-branch`. 위험 PR·실험적 변경 시 사용.
+환경변수 `RP_SHIP_MANUAL=1` 설정 시 자동 머지 비활성. `ship-guard.py check <num> --base <detected-base>` 로 판정 → PR URL·판정 결과 보고 → 사용자 승인 대기 → 승인 시 `python3 <하네스 루트>/scripts/ship-guard.py merge <num> --base <detected-base>`. 승인 경로도 스크립트를 거치므로 가드·호스트 차단은 그대로 적용된다. 위험 PR·실험적 변경 시 사용.
 
-## 컨플릭트 선행 가드
+## 민감 정보 스캔
 
-CI 대기(가드 a) **이전**에 베이스와의 머지 컨플릭트를 검사·해소한다. 컨플릭트가 있으면 `pull_request` 기반 체크가 트리거조차 안 돼 `gh pr checks --watch` 가 무한 대기·오판하기 때문이다.
+`python3 <하네스 루트>/scripts/secret-scan.py --base origin/<base>` — 대상 레포를 작업 디렉터리로 두고, `git fetch origin` 뒤에 실행한다.
 
-### 검사 절차
+| 항목 | 내용 |
+|------|------|
+| 시점 | ① 커밋 직전(`git add` 후) ② 매 `git push` 직전(README 수정 커밋·컨플릭트 해소 재푸시 포함) |
+| 대상 | base 이후 커밋의 추가 줄·커밋 메시지 + 스테이지·미스테이지 추가 줄 |
+| 판정 | `SCAN: PASS`(exit 0)만 통과. 히트(exit 1)·오류(exit 2)는 커밋·푸시 중단 |
+| 히트 처리 | 해당 내용을 고친 뒤 재실행. 미푸시 tip 커밋에 있으면 그 커밋을 다시 만든다. tip 이 아닌 커밋이거나 이미 푸시된 커밋이면 중단 + 사용자 보고 |
+| 오탐 | 대상 레포 루트 `.secret-scan-allow` 에 정규식 추가 — **사용자 승인 없이 추가 금지**(히트 목록 보고 → 승인 → 추가). 키·토큰 등 고정 형식 패턴은 allow 로 끌 수 없다 — 정당한 픽스처면 중단 + 보고하고 푸시는 사용자가 직접 한다(문자열을 쪼개 우회 금지) |
 
-`gh pr view <num> --json mergeable,mergeStateStatus` 조회 → `UNKNOWN`(비동기 계산 중)이면 **2~3초 간격 재폴링(최대 5회)** 후 확정, 5회 후에도 `UNKNOWN`이면 **fail-closed**(중단+보고). `MERGEABLE` → 가드 (a) 진행 / `CONFLICTING` → 아래 자동 해소.
+실명·연락처 같은 개인 식별 정보는 정적 패턴으로 잡히지 않는다 — 커밋 메시지·문서 제목·PR 본문은 직접 확인한다.
+
+## 컨플릭트 자동 해소
+
+가드 스크립트가 `CONFLICT` 로 차단했을 때만 수행한다 (충돌 여부 판정은 스크립트가 한다).
 
 ### 자동 해소
 
@@ -97,8 +107,8 @@ CI 대기(가드 a) **이전**에 베이스와의 머지 컨플릭트를 검사�
 | 머지 | `git fetch origin` 후 `git merge origin/<base>` (head 브랜치에서). **rebase·force-push 금지** |
 | 해소 범위 | lockfile·import 순서·문서 등 **명백히 안전한 기계적 충돌만** 자동 해소 |
 | 중단 조건 | 동일 함수/로직이 양쪽에서 갈리는 등 **의미 불확실한 충돌** → 자동 해소 금지, 머지 abort(`git merge --abort`) + 충돌 파일·구간 사용자 보고 |
-| 재푸시 | 해소 커밋 후 `git push` |
-| 재평가 | 재푸시 후 가드를 **처음부터 재평가**(컨플릭트 재검사 → CI 대기 → mergeable) |
+| 재푸시 | 해소 커밋 후 민감 정보 스캔 → `git push` |
+| 재평가 | 재푸시 후 가드 스크립트를 다시 실행 (처음부터 재판정) |
 | 횟수 제한 | 자동 해소는 ship 사이클당 **최대 1회**. 2회째 컨플릭트 → 베이스 급변 신호로 보고 + 중단 |
 
 ## PR base 자동 감지
@@ -184,25 +194,9 @@ PR 생성/리타깃 전 **통합 브랜치 선언을 감지**해 `--base` 에 �
 - 어긋나면 README 를 고쳐 같은 브랜치에 커밋한 뒤 푸시한다. 어긋남이 없으면 그대로 진행
 - 정책: [`../harness-ship.md`](../../../docs/harness-ship.md) "푸시 전 README 확인"
 
-## CI 분기
-
-컨플릭트 선행 가드(CI 대기 이전)는 위 "컨플릭트 선행 가드" 섹션 SSOT — `MERGEABLE` 확정 후 아래 CI 분기 진행.
-
-```
-PR 생성 시점에 .github/workflows/ 확인
-  ├── CI 있음 → 가드 (a) 동기 검증: `gh pr checks <num> --watch` 종결 대기
-  │             → 재호출 exit 0 + pending/queued/in_progress/fail 0건 검증
-  │             → 통과 시 `gh pr merge <num> --merge --delete-branch` (auto 없이)
-  │             → 미통과 시 자동 머지 중단 + 사용자 보고
-  └── CI 없음 → 가드 (a) 통과로 취급 (사용자 질문·통지 없음)
-                → (b)(c) 평가 후 `gh pr merge <num> --merge --delete-branch`
-```
-
-**⛔ 절대 금지 패턴:** `gh pr merge --auto` (단독·옵션 조합 무관 어떤 형태로도). GitHub `--auto` 는 branch protection 의 required status checks 통과 시 자동 머지인데, **Free plan + private repo** 또는 required check 미지정 등 인프라 결손 시 **즉시 머지로 fallback** → 가드 (a) 동기 검증 우회. 위반 사례: museum-finder PR #274 r1 / #294 / #225 / #296.
-
 ## 절대 규칙
 
-→ **SSOT**: [`../harness-absolute-rules.md`](../../../docs/harness-absolute-rules.md) — CI 통과 전 머지 금지, 자동 머지 가드 3종 AND, PR base 자동 감지(fail-closed), feat 브랜치 직행 배포 금지, rp-ship 필수 호출, 비상 탈출구 `RP_SHIP_MANUAL=1`. 본문 중복 금지.
+→ **SSOT**: [`../harness-absolute-rules.md`](../../../docs/harness-absolute-rules.md) — CI 통과 전 머지 금지, `gh pr merge` 직접 호출 금지, github.com 전용 머지, 자동 머지 가드 3종 AND, PR base 자동 감지(fail-closed), feat 브랜치 직행 배포 금지, rp-ship 필수 호출, 비상 탈출구 `RP_SHIP_MANUAL=1`. 본문 중복 금지.
 
 **본 스킬 한정 보조 규칙:**
 - **머지 전략**: `--merge` 고정 (squash/rebase 금지)
@@ -226,7 +220,7 @@ PR 머지 완료 후 통합 워크트리와 잔여 태스크 임시 워크트리
 
 ## 완료 조건
 
-- PR 머지 완료
+- PR 머지 완료 (github.com 외 호스트는 PR 생성까지 — "github.com 전용")
 - 배포 워크플로우 성공
 - 라이브 URL 사용자에게 전달
 

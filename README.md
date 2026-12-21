@@ -15,7 +15,7 @@ AI 코딩 도구(Claude Code, Codex CLI, Antigravity 등)에게 "앱 하나 만�
 - **12단계 워크플로우 (기획 → 회고)** — 새 프로젝트·기능 하나를 만들 때 AI가 어떤 순서로 무엇을 해야 하는지 단계별 명문화. 각 단계 완료 시 다음 단계로 **자동 진입**(사용자 승인 없이 진행). 단, 마지막 회고[12]는 사용자 명시 명령(`/rp-retro`) 시에만 실행.
 - **4축 리뷰 게이트** — 기획(PRD 작성 후), 엔지니어링(설계 검토), 코드(구현 검토), 인프라 접점 검토를 **메인 AI가 아닌 별도 서브에이전트**가 독립 판정. 메인이 자기 작업을 셀프 채점하면 편향이 생기므로 강제 분리.
 - **런타임 = 리뷰어** — 진입한 AI 도구의 서브에이전트가 채점합니다. Claude Code로 들어오면 Claude가, Codex CLI로 들어오면 Codex가, Antigravity로 들어오면 Antigravity가 리뷰. **교차 호출은 하지 않습니다** — 외부 도구 구독·인증이 리뷰 게이트의 전제조건이 되지 않도록.
-- **자동 머지 가드 3종 AND** — PR(변경 묶음)의 자동 머지는 (a) CI(자동 검사) 통과 · (b) base 브랜치 정상 · (c) 충돌 없음(MERGEABLE) **3개 모두 충족** 시에만 진행. 하나라도 실패 시 PR을 OPEN 유지 + 사용자 즉시 보고.
+- **자동 머지 가드 3종 AND** — PR(변경 묶음)의 자동 머지는 (a) CI(자동 검사) 통과 · (b) base 브랜치 정상 · (c) 충돌 없음(MERGEABLE) **3개 모두 충족** 시에만 가드 스크립트가 진행 (github.com 저장소 전용 — 그 외 호스트는 PR 생성까지). 하나라도 실패 시 PR을 OPEN 유지 + 사용자 즉시 보고.
 
 ---
 
@@ -51,6 +51,8 @@ workflow-agent-harness/
 ├── scripts/sync-skills.py             # Codex · Antigravity 스킬 공통 동기화
 ├── scripts/sync-codex-skills.py       # Codex 스킬 동기화 호환 래퍼
 ├── scripts/token-usage.py             # 단계별 토큰 1줄 출력 (Claude · Codex · Antigravity)
+├── scripts/secret-scan.py             # 푸시 전 민감 정보 스캔
+├── scripts/ship-guard.py              # 자동 머지 가드 + 머지 실행 (github.com 전용)
 ├── AGENTS.md                          # Codex용 하네스 어댑터
 ├── GEMINI.md                          # Antigravity용 하네스 어댑터
 ├── CLAUDE.md                          # Claude Code 진입점
