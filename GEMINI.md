@@ -81,7 +81,7 @@ Claude·Codex 요소는 Antigravity에서 아래처럼 해석한다.
 | 서브에이전트 결과 반환 | 서브에이전트 → 부모 `send_message` 텍스트 회신 필수 허용 (파일·artifact 생성 금지) |
 | `[9-인프라]` 접근 제약 | 정적 분석 전용 — DB·Redis·k8s·브로커·MCP DB 도구 접근 전면 금지 |
 | `swarm` · `artifact` | 리뷰에 `swarm` 사용 금지; 리뷰 결과·점수표의 artifact 파일 생성 금지(PRD·코드 본문 반영만) |
-| `.claude` hooks / push 전 README 검증 | `.claude` 훅은 참고 동작; 스킬 동기화는 `.agents/hooks.json`(`PostToolUse`), push 전 README 검증은 `rp-ship` 절차 2번 수행(`PreToolUse` 미등록) |
+| `.claude` hooks / push 전 README 확인 | `.claude` 훅은 참고 동작; 스킬 동기화는 `.agents/hooks.json`(`PostToolUse`), push 전 README 확인은 `rp-ship` 절차 2번에서 수행 |
 | 단계 토큰 출력 | 진입 `python3 scripts/token-usage.py --start N` 단독 호출, 완료 시 `python3 scripts/token-usage.py` 1줄 출력 |
 
 실제로 실행하지 않은 Claude·Codex 전용 명령은 실행했다고 기록하지 않으며, 리뷰 결과는 `Antigravity-Lead` 독립 검토로 기록한다.
@@ -128,11 +128,11 @@ Antigravity가 주 작성자이고 메인 런타임인 경우:
 하네스 메타 변경은 단축 경로를 허용한다:
 - 대상: `docs/`·`CLAUDE.md`·`AGENTS.md`·`GEMINI.md`·스킬·`scripts/`·`.codex/`·`.agents/`·`.claude/settings.json`
 - `init`, `specify`, `task`, `dev` 생략 가능 (feat 브랜치 작업 필수, `main` 직접 수정 금지)
-- `docs/prd/[feature]/prd.md` 간소 PRD 필수 (frontmatter `**유형:** 하네스 메타 변경` + 4섹션)
+- `docs/prd/[feature]/prd.md` 간소 PRD 필수 (`**유형:** 하네스 메타 변경` 줄 + 4섹션)
 - `[4] ∥ [5]` + `[8]` 메타 QA([`docs/harness-qa.md`](./docs/harness-qa.md) "하네스 메타" 행) + `[9-코드]`(인프라 축 skip) + `rp-ship`
 
 리뷰 단계 진입 시 `invoke_subagent` 호출은 단계 자동 실행이다. 별도 사용자 확인 지점을 추가하지 않는다.
-Full flow에서는 같은 런타임이라는 이유로 plan review와 engineering review를 합치지 않는다. 단, [`docs/harness-workflow.md`](./docs/harness-workflow.md) Lite 판별을 통과한 핫픽스는 SSOT 예외에 따라 통합 plan/engineering 리뷰 1회를 적용한다.
+Full flow에서는 같은 런타임이라는 이유로 plan review와 engineering review를 합치지 않는다. 단, [`docs/harness-workflow.md`](./docs/harness-workflow.md) Lite 판별을 통과한 핫픽스는 SSOT 예외에 따라 간소 PRD + 통합 리뷰 1회(무점수 3항목)를 적용한다.
 
 ## 리뷰 산출물
 
@@ -181,7 +181,7 @@ Meta 또는 PRD review는 관련 하네스 문서를 기준으로 교차 정합�
 
 ## 질문 절차
 
-[`CLAUDE.md`](./CLAUDE.md) "Interaction"을 따른다 — **추론 우선**(유추 가능 항목은 가정 통지, 유추 불가 결정만 질문, 최소 개수 없음), 1개씩 대화형, 객관식 4개 + 추천 점수(**0.1점 단위**, 임계값·자동 선택·요청 상충 감점·정렬 예외는 [`CLAUDE.md`](./CLAUDE.md) SSOT), 주관식은 마지막 번호.
+[`CLAUDE.md`](./CLAUDE.md) "Interaction"을 따른다 — **추론 우선**(유추 가능 항목은 가정 통지, 유추 불가 결정만 질문, 최소 개수 없음), 1개씩 대화형, 객관식 4개 + 추천 점수(**0.1점 단위**, 임계값·자동 선택·재채점·요청 상충 감점·정렬 예외는 [`CLAUDE.md`](./CLAUDE.md) SSOT), 주관식은 마지막 번호.
 
 ## 문서 스타일
 

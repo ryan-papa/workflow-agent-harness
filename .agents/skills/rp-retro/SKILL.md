@@ -52,9 +52,11 @@ description: "[12] 회고. 단계별 평가 + 규칙 개선 제안. 사용자 �
 1. 영역별 평가 결과를 종합해 전체 테이블 작성
 2. 위반·비효율 원인 교차 분석 (영역 간 영향 파악)
 3. 하네스 규칙 자체 개선 제안 도출
-4. 결과를 사용자에게 보고
-5. 개선 제안을 번호형 선택지로 제시 — **자동 선택 미적용**(CLAUDE.md Interaction 임계값 무관, 전 항목 사용자 선택)
-6. 사용자 승인된 항목만 하네스 문서에 반영 — 반영은 하네스 메타 단축 경로 경유 ([`../harness-absolute-rules.md`](../../../docs/harness-absolute-rules.md) "단축 경로·예외")
+4. **[9] 한도 소진 미처리 Low 확인** — 재시도 5회를 소진한 회차에서 미처리로 남긴 Low 지적([`../harness-code-review.md`](../../../docs/harness-code-review.md) "지적 심각도")이 있으면 목록화해 개선 제안에 포함
+5. **결과 저장** — 서비스 프로젝트 회고는 `repositories/[project]/docs/research/` 에, 하네스 메타 회고는 `docs/research/` 에 저장 (SSOT [`../harness-absolute-rules.md`](../../../docs/harness-absolute-rules.md) "회고 문서 위치 분리")
+6. 결과를 사용자에게 보고
+7. 개선 제안을 번호형 선택지로 제시 — **자동 선택 미적용**(CLAUDE.md Interaction 임계값 무관, 전 항목 사용자 선택)
+8. 사용자 승인된 항목만 하네스 문서에 반영 — 반영은 하네스 메타 단축 경로 경유 ([`../harness-absolute-rules.md`](../../../docs/harness-absolute-rules.md) "단축 경로·예외")
 
 ## 평가 항목 (각 10점 만점)
 
@@ -99,7 +101,7 @@ description: "[12] 회고. 단계별 평가 + 규칙 개선 제안. 사용자 �
 
 ## 반영 규칙
 
-- 사용자 승인된 개선만 하네스 문서에 적용 (메타 단축 경로: feat 브랜치·간소 PRD·리뷰·`rp-ship`)
+- 사용자 승인된 개선만 하네스 문서에 적용 (메타 단축 경로: feat 브랜치·간소 PRD·리뷰·메타 QA·`rp-ship`)
 - 하네스 문서 변경 시 관련 스킬 + CLAUDE.md 즉시 동기화
 - 반영 후 변경 요약을 사용자에게 출력
 

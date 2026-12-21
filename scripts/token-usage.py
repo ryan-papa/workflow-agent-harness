@@ -2,6 +2,12 @@
 """Print token usage since the last `token-usage.py --start N` call of the current session.
 
 The boundary is a tool call, not assistant text: transcripts do not persist every text block.
+
+Scope: main + subagent usage after the boundary (parallel review axes share one boundary).
+Codex prints `(메인만)` and `cache_w n/a`; Antigravity prints `cache_w n/a`, and `(메인만)` when a
+child transcript is missing. The usage of the response that makes the report call is not included.
+Tool calls issued in the same assistant message are recorded together after the response ends, so
+call `--start` and the report sequentially, never as parallel calls of one message.
 """
 
 from __future__ import annotations
@@ -569,7 +575,7 @@ def detect_runtime(requested: str, claude_sid: str, agy_cid: str) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--runtime", choices=["auto", "claude", "codex", "antigravity"], default="auto")
     parser.add_argument("--start", metavar="N", help="mark the stage boundary (the call itself is the marker)")
     parser.add_argument("--self-test", action="store_true", help="run built-in fixture checks")

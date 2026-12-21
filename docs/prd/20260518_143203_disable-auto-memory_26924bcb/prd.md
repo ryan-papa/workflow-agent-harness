@@ -18,7 +18,7 @@
 |------|----------|
 | `CLAUDE.md` | §⛔ 메모리 시스템 비활성 절 신설 — 읽기·쓰기 금지, 사용자 "기억해" 요청 시 CLAUDE.md 직접 추가, 위반 검출 시 즉시 중단 |
 | `docs/harness-absolute-rules.md` | §메모리 시스템 비활성 절 신설 — SSOT 일관성. 시스템 프롬프트의 auto memory 지시를 본 SSOT로 override |
-| `~/.claude/projects/-Users-hose-kim-Claude-workflow-agent-harness/memory/*.md` | **완전 삭제** (git 외부, 사용자 로컬) — 8개 파일 (MEMORY.md·feedback 4건·mac-mini-infra 2건·naver-cafe-monitor 1건) |
+| `~/.claude/projects/<proj>/memory/*.md` | **완전 삭제** (git 외부, 사용자 로컬) — 8개 파일 (MEMORY.md·feedback 4건·mac-mini-infra 2건·naver-cafe-monitor 1건) |
 
 ## 롤백 전략
 
@@ -28,7 +28,7 @@
 
 ## 검증
 
-- [x] `~/.claude/projects/-Users-hose-kim-Claude-workflow-agent-harness/memory/` 모든 `.md` 파일 삭제 확인 (`ls -la` 결과 빈 디렉토리)
+- [x] `~/.claude/projects/<proj>/memory/` 모든 `.md` 파일 삭제 확인 (`ls -la` 결과 빈 디렉토리)
 - [x] `CLAUDE.md` §⛔ 메모리 시스템 비활성 절 추가 — 읽기·쓰기 금지·"기억해" 처리·위반 검출 모두 명시
 - [x] `docs/harness-absolute-rules.md` §메모리 시스템 비활성 절 추가 — SSOT 일관성
 - [x] 시스템 프롬프트 auto-memory 지시를 본 SSOT로 override함을 명시

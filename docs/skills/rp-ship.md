@@ -17,7 +17,7 @@ argument-hint: '[브랜치명] [변경 요약]'
 ### 자동 수행
 0. **PR base 결정 (fail-closed)**: 아래 "PR base 자동 감지" 섹션에 따라 감지. 비정상 상태는 ship 중단 후 사용자 확인 요구.
 1. **커밋**: 변경 파일만 `git add` + `git commit`
-2. **README 검증**: 푸시 전 README.md 점검 (아래 참조)
+2. **README 확인**: 푸시 전 README.md 가 이번 변경과 어긋나는지 확인하고, 어긋나면 수정 후 커밋 (아래 "README 확인")
 3. **푸시**: `git push -u origin [branch]`
 4. **PR 상태 확인**: `gh pr list --head [branch] --state all --json number,state,baseRefName`
    - OPEN PR 존재 + base 일치 → 해당 PR 재사용
@@ -26,11 +26,11 @@ argument-hint: '[브랜치명] [변경 요약]'
 5. **PR 생성/재사용**: `gh pr create --base <detected-base> ...` (제목 + 변경 요약 + 테스트 계획 + **PRD 요약 `<details>` 블록 본문에 처음부터 포함**)
    - PRD 유형별 추출 섹션:
      - Full PRD: `## 문제·맥락` + `## 기능 요구사항`
-     - 간소 PRD (메타): `## 변경 이유` + `## 영향 파일` + `## 검증` — `## 롤백 전략`은 PRD 원본에 보존하되 PR 본문 추출 제외(의도, 운영자 내부 자료). SSOT: [`../harness-ship.md`](../harness-ship.md) "PR 생성 시 PRD 요약 본문 포함" 표
+     - 간소 PRD (메타·Lite): `## 변경 이유` + `## 영향 파일` + `## 검증` — `## 롤백 전략`은 PRD 원본에 보존하되 PR 본문 추출 제외(의도, 운영자 내부 자료). SSOT: [`../harness-ship.md`](../harness-ship.md) "PR 생성 시 PRD 요약 본문 포함" 표
    - **인프라 리뷰 노트**: 인프라 축 실행 시 PR 본문에 별도 섹션 추가 — (1) 판정 요약(BLOCK/ASK/WARN 건수) (2) 자문 지적 (3) 인프라 선행 작업 체크리스트. **식별 정보 일반화 의무**(호스트·계정·내부 IP 금지, 인덱스·토픽명은 역할 기술로 치환) — SSOT: [`../harness-infra-review.md`](../harness-infra-review.md) "PR 본문 인프라 리뷰 노트"
    - 추출 검증: 필수 섹션 중 하나라도 PRD에서 누락 시 PR 생성 차단 + 사용자 보고
    - **재사용 PR**: 단계 4 에서 OPEN PR 재사용 시, 기존 본문에 PRD 요약 `<details>` 블록 부재면 `gh pr edit <num> --body` 로 보강 (정책 변경 이전에 생성된 PR 대응). 보강 실패 시 ship 중단
-   - PRD 디렉토리 main 영구 보존 — 별도 정리 commit 금지 (CI 재실행 비용 차단)
+   - PRD 디렉토리 영구 보존 — 별도 정리 commit 금지 (CI 재실행 비용 차단)
    - **신규 PR 생성 시에만** [`rp-pr-review.md`](rp-pr-review.md)(하네스 사본) 1회 호출 — 생성 URL + `연동` 표식 전달(Low 생략 모드), 리뷰어 백그라운드 발사 후 단계 6·7 병행, **단계 8 머지 전 결과 출력**(최대 30분). 결과는 출력만 — 반영·머지 중단·가드 영향 없음. 재사용 PR 미호출
 ### 컨플릭트 선행 가드 (CI 대기 이전 필수)
 6. **컨플릭트 선검사·해소** — 가드 (a) CI 대기 **이전에** 실행한다. 컨플릭트가 있으면 `pull_request` 기반 체크가 트리거되지 않아 가드 (a)의 `gh pr checks --watch` 가 무한 대기·오판하므로 선행한다. 상세 절차는 아래 "컨플릭트 선행 가드" 섹션 SSOT. (실제 CI 통과 대기는 가드 (a)에서 수행 — 본 단계는 머지 가능 상태만 확정)
@@ -42,7 +42,7 @@ argument-hint: '[브랜치명] [변경 요약]'
        1. `gh pr checks <num> --watch` 종결 대기 (모든 체크가 종결 상태로 진입할 때까지 blocking)
        2. 종결 후 `gh pr checks <num>` 재호출 → **exit 0**
        3. 재호출 출력에 `pending`·`queued`·`in_progress`·`fail` 단어 **0건** (검증 grep)
-     - **CI 없음**(`.github/workflows/` 0건): (a) **N/A**, (b)(c) 만 평가 후 진행
+     - **CI 없음**(`.github/workflows/` 0건): (a) **통과로 취급** — 사용자 질문·통지 없이 (b)(c) 만 평가 후 진행
    - (b) PR base 자동 감지 또는 메타 분기 결과 정상 (fail-closed 통과)
    - (c) `gh pr view <num> --json mergeable` 가 `MERGEABLE`
 
@@ -66,7 +66,7 @@ argument-hint: '[브랜치명] [변경 요약]'
 
 ### 비상 탈출구
 
-환경변수 `RP_SHIP_MANUAL=1` 설정 시 자동 머지 비활성. CI 통과 후 PR URL 보고 → 사용자 승인 대기 → 승인 시 `gh pr merge --merge`. 위험 PR·실험적 변경 시 사용.
+환경변수 `RP_SHIP_MANUAL=1` 설정 시 자동 머지 비활성. CI 통과 후 PR URL 보고 → 사용자 승인 대기 → 승인 시 `gh pr merge <num> --merge --delete-branch`. 위험 PR·실험적 변경 시 사용.
 
 ## 컨플릭트 선행 가드
 
@@ -101,7 +101,7 @@ PR 생성/리타깃 전 **통합 브랜치 선언을 감지**해 `--base` 에 �
 
 | # | 소스 | 규칙 | 실패 시 |
 |:-:|------|------|--------|
-| 0 | **메타 변경 분기 (선검사)** | 현재 ship 사이클의 PRD(`docs/prd/[feature]/prd.md`)가 frontmatter `**유형:** 하네스 메타 변경` + 간소 4섹션(`## 변경 이유`·`## 영향 파일`·`## 롤백 전략`·`## 검증`) 동시 존재 시 **자동 감지 우회** + `--base main` 적용 | 식별자 부재 → 다음 소스로 진행 |
+| 0 | **메타 변경 분기 (선검사)** | 현재 ship 사이클의 PRD(`docs/prd/[feature]/prd.md`)가 유형 줄 `**유형:** 하네스 메타 변경` + 간소 4섹션(`## 변경 이유`·`## 영향 파일`·`## 롤백 전략`·`## 검증`) 동시 존재 시 **자동 감지 우회** + `--base main` 적용 | 식별자 부재 → 다음 소스로 진행 |
 | 1 | 프로젝트 `docs/tasks.md` | 라인 시작 앵커 정규식 `^[\s\-\*|]*통합 브랜치:\s*`?([A-Za-z0-9/_\-]+)`?` 로 **정확히 1건** 매칭 | 2건 이상 → fail-closed / 0건 → 다음 소스 |
 | 2 | 프로젝트 `CLAUDE.md` | 동일 정규식 정확히 1건 매칭 | 2건 이상 → fail-closed / 0건 → 다음 소스 |
 | 3 | 레포 default branch | `gh repo view --json defaultBranchRef` | 결정 불가 → fail-closed |
@@ -164,22 +164,13 @@ PR 생성/리타깃 전 **통합 브랜치 선언을 감지**해 `--base` 에 �
 - 프로젝트 루트를 찾지 못함 (워크트리에서 `.git`은 **파일**(gitdir 포인터)이므로 `.git` 디렉터리·파일 모두 정상 루트로 인식)
 - 느슨한 브랜치명 추론(`feat/mvp-*` 등) 금지 — 반드시 `통합 브랜치:` 앵커 필드만 권위
 
-## README 검증
+## README 확인
 
-커밋 후·푸시 전 README.md가 현재 프로젝트와 일치하는지 검증.
+커밋 후·푸시 전에 README.md 가 이번 변경과 어긋나는지 확인한다. 채점·재시도 횟수는 없다.
 
-**검증 항목** (각 10점):
-
-| # | 항목 |
-|---|------|
-| 1 | 프로젝트 개요 — 목적/기능 설명 일치 |
-| 2 | 디렉토리 구조 — 주요 폴더/파일 반영 |
-| 3 | 설치/실행 방법 — 의존성·스크립트 일치 |
-| 4 | 기능 목록 — 구현된 주요 기능 기재 |
-| 5 | 기술 스택 — 실제 사용 기술 명시 |
-
-**통과:** 평균 8.0점 이상
-**실패 시:** README 수정 → 재검증 (최대 3회) → 3회 실패 시 사용자 판단 위임
+- 확인 대상: 이번 변경이 건드린 것만 — 디렉토리 구조, 설치·실행 명령, 기능 목록, 기술 스택
+- 어긋나면 README 를 고쳐 같은 브랜치에 커밋한 뒤 푸시한다. 어긋남이 없으면 그대로 진행
+- 정책: [`../harness-ship.md`](../harness-ship.md) "푸시 전 README 확인"
 
 ## CI 분기
 
@@ -191,9 +182,8 @@ PR 생성 시점에 .github/workflows/ 확인
   │             → 재호출 exit 0 + pending/queued/in_progress/fail 0건 검증
   │             → 통과 시 `gh pr merge <num> --merge --delete-branch` (auto 없이)
   │             → 미통과 시 자동 머지 중단 + 사용자 보고
-  └── CI 없음 → "CI가 없습니다. 추가할까요?" 사용자에게 질문
-       ├── 추가 원함 → CI 워크플로우 생성 후 재푸시
-       └── 추가 안 함 → 가드 (a) N/A, (b)(c) 평가 후 `gh pr merge --merge` 자동 진행
+  └── CI 없음 → 가드 (a) 통과로 취급 (사용자 질문·통지 없음)
+                → (b)(c) 평가 후 `gh pr merge <num> --merge --delete-branch`
 ```
 
 **⛔ 절대 금지 패턴:** `gh pr merge --auto` (단독·옵션 조합 무관 어떤 형태로도). GitHub `--auto` 는 branch protection 의 required status checks 통과 시 자동 머지인데, **Free plan + private repo** 또는 required check 미지정 등 인프라 결손 시 **즉시 머지로 fallback** → 가드 (a) 동기 검증 우회. 위반 사례: museum-finder PR #274 r1 / #294 / #225 / #296.
@@ -205,7 +195,7 @@ PR 생성 시점에 .github/workflows/ 확인
 **본 스킬 한정 보조 규칙:**
 - **머지 전략**: `--merge` 고정 (squash/rebase 금지)
 - **동일 브랜치 재PR**: MERGED/CLOSED된 PR이 있어도 신규 PR 생성 (OPEN PR만 재사용)
-- **QA·코드리뷰·인프라리뷰 이수 확인**: PR 생성 직전 `rp-qa`·`rp-code-review`·`rp-infra-review` 완료 상태 체크. 미완이면 ship 중단 후 해당 단계 복귀 (메타 단축 경로는 `rp-qa` 메타 QA·`rp-code-review` 이수 확인). **인프라 축의 정당한 skip(콘텐츠·메타 변경·N/A 반환)은 이수로 간주**
+- **QA·코드리뷰·인프라리뷰 이수 확인**: PR 생성 직전 `rp-qa`·`rp-code-review`·`rp-infra-review` 완료 상태 체크. 확인 근거는 **같은 세션의 통과 출력**(`✓ [8]`·`✓ [9]`)이다. 미완 단계가 확인되면 ship 을 멈추고 해당 단계로 복귀한다. 확인 불가(세션 교체·`/rp-ship` 단독 호출·컨텍스트 요약으로 통과 출력 유실)면 ship 을 멈추고 [8] 부터 다시 수행한다 (메타 단축 경로는 `rp-qa` 메타 QA·`rp-code-review` 이수 확인). **인프라 축의 정당한 skip(콘텐츠·메타 변경·N/A 반환)은 이수로 간주**
 
 ## 머지 후 검증
 

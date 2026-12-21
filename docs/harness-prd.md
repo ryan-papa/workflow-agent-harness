@@ -1,6 +1,6 @@
 # Harness: PRD 단계
 
-## 구체화 (Claude)
+## 구체화
 
 - **추론 우선:** 유추 가능 항목은 가정 명시, 유추 불가 결정만 질문 → [`skills/rp-specify.md`](skills/rp-specify.md) "추론 우선 판정"
 - 질문 1개씩 대화형 진행
@@ -71,18 +71,22 @@ repositories/[project]/docs/prd/YYYYMMDD_HHMMSS_[feature]_[8자리랜덤].md
 - `YYYYMMDD_HHMMSS`: `date +%Y%m%d_%H%M%S` 실행값
 - 랜덤 문자열: 세션 시작 시 1회 생성 후 유지
 
-### 간소 PRD (하네스 메타 변경용)
+### 간소 PRD (하네스 메타 변경 · Lite 트랙)
 
-하네스 자체 문서(`docs/`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, 스킬, `scripts/`, `.codex/`, `.agents/`, `.claude/settings.json`) 변경은 **간소 PRD** 허용 (완전 생략 금지).
+하네스 자체 문서(`docs/`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, 스킬, `scripts/`, `.codex/`, `.agents/`, `.claude/settings.json`) 변경과 Lite 트랙([`harness-workflow.md`](harness-workflow.md) "핫픽스 경량 트랙")은 **간소 PRD** 를 쓴다 (완전 생략 금지).
 
 | 필수 섹션 | 내용 |
 |---------|------|
 | 변경 이유 | 왜 이 메타 변경이 필요한가 |
 | 영향 파일 | 변경되는 파일 목록과 역할 |
 | 롤백 전략 | 문제 발생 시 원복 방법 |
-| 검증 | CI·서브에이전트 리뷰 |
+| 검증 | 메타: CI·서브에이전트 리뷰 / Lite: 테스트·QA 방법 |
 
-**파일명:** `docs/prd/[feature]/prd.md` (하네스 루트 기준)
+- **섹션 제목 고정**: `## 변경 이유`·`## 영향 파일`·`## 롤백 전략`·`## 검증` — `rp-ship` 이 이 제목으로 메타 분기 판정과 PR 본문 추출을 한다. 4섹션 모두 필수
+- **유형 줄**: 하네스 메타 변경은 제목 아래에 `**유형:** 하네스 메타 변경` 을 적는다(`rp-ship` 메타 분기 선검사 키 → `--base main`). **Lite 는 이 줄을 적지 않는다** — 유형 줄 없는 간소 PRD = Lite
+- 결정 사항 표는 선택 섹션 (가정·자동 선택·사용자 결정 기록 위치)
+
+**파일명:** 메타 `docs/prd/[feature]/prd.md` (하네스 루트 기준) / Lite `repositories/[project]/docs/prd/[feature]/prd.md`
 
 ## PRD 리뷰 (Full flow 2관점 병렬 실행)
 
@@ -102,11 +106,11 @@ Doc Agent 작성 완료
 
 **리뷰 범위**: PRD 변경분(base 대비 diff, 신규 파일이면 전체) + 영향 범위 중심 — SSOT: [`harness-absolute-rules.md`](harness-absolute-rules.md) "최초 리뷰 범위 (변경 중심)".
 
-한 축만 미달이면 **미달 축만 재실행**(축별 독립 카운터 3회). 수정이 상대 관점 영역을 건드리거나 PRD 전면 개작 시 통과한 축도 재검증 — SSOT: [`harness-absolute-rules.md`](harness-absolute-rules.md) "리뷰 단계 = 관점 분리".
+한 축만 미달이면 **미달 축만 재실행**(축별 독립 카운터 3회). 수정이 상대 관점 영역을 건드리면 통과한 축도 재검증 — SSOT: [`harness-absolute-rules.md`](harness-absolute-rules.md) "리뷰 단계 = 관점 분리".
 
 **⛔ 실행 주체**: 각 리뷰 단계는 **반드시 메인 런타임의 서브에이전트(Claude-Lead=Agent 툴 / Codex-Lead=`spawn_agent` / Antigravity-Lead=`invoke_subagent`)** 가 수행한다. 메인 에이전트의 셀프 채점 금지. SSOT: [`harness-absolute-rules.md`](harness-absolute-rules.md) "작성 모드 및 리뷰 매트릭스".
 
-Lite track은 [`harness-workflow.md`](harness-workflow.md) 의 간이 PRD + 통합 plan/engineering 리뷰 예외를 따른다.
+Lite track은 [`harness-workflow.md`](harness-workflow.md) 의 간소 PRD + 통합 리뷰 예외를 따른다.
 
 각 단계 미달 시 Doc Agent 재작성, 최대 3회 반복 (매 회차 새 서브에이전트). **3회 미달 시 자동 중단 + 사용자 결정 요청** (강행/재설계/중단).
 
@@ -128,21 +132,11 @@ Lite track은 [`harness-workflow.md`](harness-workflow.md) 의 간이 PRD + 통�
 **판정 (두 리뷰 모두 동일):**
 - 평균 ≥ 8.0 **+ 각 항목 ≥ 7** → 통과
 - 평균 < 8.0 또는 항목별 최저 < 7 → Doc Agent가 PRD 본문 갱신 후 재실행 (인-메모리 최대 3회)
-- 3회 후 미달 → `Max retry reached`, 사용자 판단
+- 3회 후 미달 → 자동 중단 + 사용자 결정 요청 (강행/재설계/중단)
 
-**결과 기록:** 별도 파일·점수표 보존 없음. 리뷰 지적은 PRD 본문 자체에 반영. 최종 PRD가 단일 결과물.
+**결과 기록:** 별도 파일·점수표 보존 없음. 리뷰 지적은 PRD 본문 자체에 반영. 최종 PRD가 단일 결과물. PRD 에 상태 필드는 두지 않는다 — base 에 머지된 PRD 가 승인본이다.
 
 **규칙:** 작성·리뷰·개선은 자동 진행. 최종 문서만 사용자에게 전달.
-
-## PRD 상태
-
-| 상태 | 조건 |
-|------|------|
-| `Draft` | 최초 작성 |
-| `In Review` | [4]·[5] 병렬 리뷰 진행 중 |
-| `Partial Pass` | 한 축만 통과 — 미달 축 재실행 중 |
-| `Approved` | 두 축 모두 통과 → 바로 개발 진입 |
-| `Max retry reached` | 축별 3회 후 미달 |
 
 → 템플릿: [`prd-template.md`](prd-template.md)
 

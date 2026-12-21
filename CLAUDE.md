@@ -14,6 +14,7 @@
 - 각 선택지에 추천 점수 표기 (10점 만점, **0.1점 단위**)
 - **요청 상충 감점:** 채점 전 각 선택지를 사용자 발화·확정 답변·PRD 확정 결정과 대조 — 상충(일부 상충·판단 불확실 포함)이면 **-0.5** 감점 + `⚠ 요청 상충` 표기 + **자동 선택 대상 제외**(감점 후에도 최고점이면 질문으로 제시). 사용자가 상충 선택지를 고르면 사용자 결정으로 기록(PRD `사용자 결정(요청 번복):` 접두)
 - **자동 선택:** 1위 ≥ **9.0** + 단독 1위(요청 상충 선택지 포함 동점 없음) + 요청 상충 아님이면 질문 생략·자동 선택 → `Qn 자동 선택(점수): <선택지>` 1줄 **통지**(응답 대기 없음, 사용자 정정 시 반영). PRD에 `자동 선택(점수):` 접두로 기록 — 질문 미생성 추론은 `가정:` 으로 구분. 공동 1위면 질문. 예외: [`rp-retro`](docs/skills/rp-retro.md) 개선안 선택은 자동 선택 미적용
+- **재채점:** 9.0 이상 선택지가 없으면 질문하기 전에 선택지별 근거(코드·문서·변경 이력·공식 자료)를 추가로 모아 다시 채점한다. 재채점 후 1위 ≥ **8.5** + 단독 1위 + 요청 상충 아님이면 자동 선택 — 통지·PRD 표기는 자동 선택과 동일하고 판정을 바꾼 근거를 함께 적는다. 8.5 미만이면 질문. 자동 선택 예외(`rp-retro`)는 재채점에도 적용
 - 요청 상충 아닌 최고 점수 항목에 "★ 추천" 표시 (전부 요청 상충이면 ★ 없음 + 질문 제시)
 - **선택지는 추천 점수 내림차순 정렬** — 단 ★ 추천이 1번 (요청 상충 선택지가 더 높아도 ★ 다음)
 - 주관식 답변 항목 별도 제공 (항상 마지막 번호)
@@ -133,8 +134,8 @@ workflow-agent-harness/
 
 **작성 모드:** Claude Code 진입 = Claude-Lead, Codex CLI 진입 = Codex-Lead, Antigravity 진입 = Antigravity-Lead. 리뷰 매트릭스 SSOT [`harness-absolute-rules.md`](docs/harness-absolute-rules.md) "작성 모드 및 리뷰 매트릭스".
 
-| 단계 | 스킬 | 내용 |
-|:----:|------|------|
+| 단계 | 스킬 | 내용 | 상세 |
+|:----:|------|------|------|
 | 1~5 | `rp-init` ~ `rp-eng-review` | 초기화 → 구체화 → PRD → **기획리뷰 ∥ 엔지리뷰 병렬**(각각 독립 서브에이전트, 동시 발사) | [`harness-prd.md`](docs/harness-prd.md) |
 | 6~7 | `rp-task`, `rp-dev` | 태스크 분해(연관관계·소유 경로·Wave) → 개발(비충돌 Wave 최대 2병렬, 메인 직렬 머지·검증) | [`harness-dev.md`](docs/harness-dev.md) |
 | 8 | `rp-qa` | QA / 콘텐츠 검수 | [`harness-qa.md`](docs/harness-qa.md) |
@@ -164,7 +165,8 @@ workflow-agent-harness/
 **스킬 동기화 (Codex · Antigravity):** `docs/skills/rp-*.md`가 원본이다. 변경 후 `.claude/commands/` 심링크와 `.codex/skills/rp-*/SKILL.md`·`.agents/skills/rp-*/SKILL.md` 변환본을 함께 갱신한다. 수동 동기화는 `python3 scripts/sync-skills.py --sync-claude-links`(신규 스킬의 `.claude/commands/` 심링크 생성 포함), 변환본 검증은 `python3 scripts/sync-skills.py --check`(`.codex/skills/`·`.agents/skills/` 대상, 동기화와 분리 실행), 글로벌 설치는 `python3 scripts/sync-skills.py --install-user`. Codex 변환본 단독 호환 래퍼는 `scripts/sync-codex-skills.py`(옵션은 `--check`·`--install-user`만 지원).
 
 **⛔ 하네스 절대 규칙:** [`docs/harness-absolute-rules.md`](docs/harness-absolute-rules.md) (SSOT, 예외 없음)
-- **⛔ CI 통과 전 `gh pr merge` 호출 자체 금지** — 가드 (a) 3단계(`gh pr checks --watch` + 재호출 exit 0 + pending/queued/in_progress/fail 0건) 모두 통과 전 머지 명령 실행 금지. `--auto`/`--admin`/`--no-verify` 전면 금지. 위반 시 즉시 revert + 배포 취소 + 회고 노트 의무. 사례: museum-finder PR #274 r1 / #294 / #225 / #296. 상세: SSOT §배포·머지·브랜치 + [`harness-ship.md`](docs/harness-ship.md) §CI 정책
+- **⛔ CI 통과 전 `gh pr merge` 호출 자체 금지** — 가드 (a) 3단계(`gh pr checks --watch` + 재호출 exit 0 + pending/queued/in_progress/fail 0건) 모두 통과 전 머지 명령 실행 금지. `--auto`/`--admin`/`--no-verify` 전면 금지. 위반 시 즉시 revert + 배포 취소 + 회고 노트 의무. 상세: SSOT §배포·머지·브랜치 + [`harness-ship.md`](docs/harness-ship.md) §CI 정책
+- **⛔ `main` 직접 수정 금지 · `rp-ship` 경유 필수** — 하네스 문서·스킬·설정은 feat 브랜치에서 수정하고, 커밋·PR·머지·배포는 수동 `git`/`gh` 우회 없이 `rp-ship` 스킬로 진행. 상세: SSOT §배포·머지·브랜치
 - **⛔ 인프라 재기동(colima·k3s·노드 reboot 등)은 사용자 명시 허락 필수** — 상세: SSOT §인프라 재기동·다운타임 작업 + 레포별 정책 (`repositories/mac-mini-infra/CLAUDE.md` §⛔ 인프라 재기동 결정)
 - **⛔ DB 파괴적 작업 금지** — `DROP`·`DELETE FROM`·`TRUNCATE` 실행 금지, `DROP COLUMN` 은 관리자 승인 필수. Bash·MCP DB 도구(`pg_query` 등) 전 경로 적용. 상세: SSOT §DB 파괴적 작업 금지
 - **⛔ auto-memory 시스템 비활성** — `~/.claude/projects/<proj>/memory/` 읽기·쓰기 금지, 사용자 "기억해" 요청 시 CLAUDE.md 직접 추가. 상세: SSOT §메모리 시스템 비활성

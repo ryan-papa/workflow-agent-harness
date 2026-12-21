@@ -17,7 +17,8 @@ PRD(Product Requirements Document) 작성.
 ### 분기 — 변경 유형 판별
 
 1. **하네스 메타 변경** (`docs/`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, 스킬, `scripts/`, `.codex/`, `.agents/`, `.claude/settings.json`) → **간소 PRD 경로**
-2. **일반 기능 변경** (`repositories/[project]/`) → **Full PRD 경로**
+2. **Lite 트랙** (`rp-amend` 가 Lite 로 라우팅한 단일 버그 픽스) → **간소 PRD 경로 (Lite)**
+3. **일반 기능 변경** (`repositories/[project]/`) → **Full PRD 경로**
 
 ### Full PRD (일반 기능)
 
@@ -26,12 +27,12 @@ PRD(Product Requirements Document) 작성.
 3. 파일명: `repositories/[project]/docs/prd/YYYYMMDD_HHMMSS_[feature]_[random].md`
 4. 기능 요구사항에 F-XX ID 부여
 
-### 간소 PRD (하네스 메타 변경)
+### 간소 PRD (하네스 메타 변경 · Lite)
 
-1. 변경 이유·영향 파일·롤백 전략·검증 방법 4섹션 작성
-2. 파일명: `docs/prd/[feature]/prd.md`(하네스 루트 기준)
+1. `## 변경 이유`·`## 영향 파일`·`## 롤백 전략`·`## 검증` 4섹션 작성 (섹션 제목 고정)
+2. 파일명: 메타 `docs/prd/[feature]/prd.md`(하네스 루트 기준) / Lite `repositories/[project]/docs/prd/[feature]/prd.md`
 3. 완전 생략 금지 — 4섹션 모두 작성 필수
-4. **frontmatter 식별자**: PRD 본문 상단에 `**유형:** 하네스 메타 변경` 명시 (rp-ship 메타 분기 선검사 키)
+4. **유형 줄**: 하네스 메타 변경은 제목 아래에 `**유형:** 하네스 메타 변경` 명시 (rp-ship 메타 분기 선검사 키). **Lite 는 이 줄을 적지 않는다**
 5. 상세 규격: [`../harness-prd.md`](../harness-prd.md) "간소 PRD" 섹션 참조
 
 ## 필수 포함 항목

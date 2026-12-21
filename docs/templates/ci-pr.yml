@@ -6,7 +6,7 @@ name: PR Check
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, master, develop]
 
 jobs:
   build:
