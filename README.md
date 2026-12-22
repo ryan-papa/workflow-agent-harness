@@ -43,7 +43,7 @@ workflow-agent-harness/
 │   ├── security-guide.md              # 시크릿 관리 원칙 (sops+age)
 │   ├── security/                      # 시크릿 운영 상세
 │   ├── research/                      # 하네스 메타 변경 근거 발췌 (서비스 회고에서 추출)
-│   ├── templates/                     # PRD·README·CI·시크릿 템플릿
+│   ├── templates/                     # README·CI·시크릿 템플릿
 │   └── skills/                        # 하네스 스킬 (rp-*)
 ├── .agents/                           # Antigravity 워크스페이스 스킬(`.agents/skills/`) · 훅(`.agents/hooks.json`)
 ├── .claude/commands/                  # Claude Code 슬래시 명령 (rp-* 심링크)
@@ -150,7 +150,7 @@ claude  # Claude Code 실행 — CLAUDE.md 자동 로드
 3. 커밋 (Conventional Commits)
 4. Push → PR 생성
 
-하네스 규칙·문서·스킬 변경은 **메타 변경 단축 경로** 적용: `rp-init`·`rp-specify`·`rp-task`·`rp-dev` 스킵 + `rp-prd` 간소(변경 이유·영향 파일·롤백 전략·검증 4섹션) + 리뷰[4·5·9] + `rp-ship`. 상세: [`harness-absolute-rules.md`](docs/harness-absolute-rules.md) "단축 경로·예외".
+하네스 규칙·문서·스킬 변경은 **메타 변경 단축 경로** 적용: 단계 구성과 예외는 [`harness-absolute-rules.md`](docs/harness-absolute-rules.md) "단축 경로·예외" 를 따릅니다.
 
 ### 3런타임(Claude · Codex · Antigravity) 정합성 유지
 

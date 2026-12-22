@@ -11,8 +11,10 @@
 
 ### 인증서 위치
 
+인증서 디렉터리는 환경변수 `$DB_SSL_CERT_DIR` 로 지정한다. 실제 경로는 관리자에게 별도 문의.
+
 ```
-~/.ssl/client-certs/
+$DB_SSL_CERT_DIR/
 ├── ca-cert.pem        # CA 인증서
 ├── client-cert.pem    # 클라이언트 인증서
 └── client-key.pem     # 클라이언트 키 (chmod 600)
@@ -26,9 +28,9 @@
 
 ```bash
 mysql -h $DB_HOST -u $DB_USER -p \
-  --ssl-ca=~/.ssl/client-certs/ca-cert.pem \
-  --ssl-cert=~/.ssl/client-certs/client-cert.pem \
-  --ssl-key=~/.ssl/client-certs/client-key.pem
+  --ssl-ca=$DB_SSL_CERT_DIR/ca-cert.pem \
+  --ssl-cert=$DB_SSL_CERT_DIR/client-cert.pem \
+  --ssl-key=$DB_SSL_CERT_DIR/client-key.pem
 ```
 
 ### PostgreSQL
@@ -36,9 +38,9 @@ mysql -h $DB_HOST -u $DB_USER -p \
 ```bash
 psql "host=$DB_HOST user=$DB_USER \
   sslmode=verify-full \
-  sslrootcert=$HOME/.ssl/client-certs/ca-cert.pem \
-  sslcert=$HOME/.ssl/client-certs/client-cert.pem \
-  sslkey=$HOME/.ssl/client-certs/client-key.pem"
+  sslrootcert=$DB_SSL_CERT_DIR/ca-cert.pem \
+  sslcert=$DB_SSL_CERT_DIR/client-cert.pem \
+  sslkey=$DB_SSL_CERT_DIR/client-key.pem"
 ```
 
 ## 코드 연결 예시
@@ -50,7 +52,7 @@ const mysql = require('mysql2');
 const fs = require('fs');
 const path = require('path');
 
-const certDir = path.join(process.env.HOME, '.ssl/client-certs');
+const certDir = process.env.DB_SSL_CERT_DIR;
 
 const connection = mysql.createConnection({
   host: process.env.DB_HOST,
@@ -72,7 +74,7 @@ const { Client } = require('pg');
 const fs = require('fs');
 const path = require('path');
 
-const certDir = path.join(process.env.HOME, '.ssl/client-certs');
+const certDir = process.env.DB_SSL_CERT_DIR;
 
 const client = new Client({
   host: process.env.DB_HOST,
@@ -93,7 +95,7 @@ const client = new Client({
 import pymysql
 import os
 
-cert_dir = os.path.expanduser('~/.ssl/client-certs')
+cert_dir = os.environ['DB_SSL_CERT_DIR']
 
 conn = pymysql.connect(
     host=os.environ['DB_HOST'],
@@ -114,7 +116,7 @@ conn = pymysql.connect(
 import psycopg2
 import os
 
-cert_dir = os.path.expanduser('~/.ssl/client-certs')
+cert_dir = os.environ['DB_SSL_CERT_DIR']
 
 conn = psycopg2.connect(
     host=os.environ['DB_HOST'],

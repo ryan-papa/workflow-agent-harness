@@ -48,10 +48,7 @@
 
 **정의**: 본 규칙은 "**프록시/데코레이터/인터셉터 경유 메서드 어드바이스**가 같은 객체 내부 직접 호출(`this.xxx()`)로 인해 적용되지 않는 경우"만 대상으로 한다. 단순 의존성 주입·context 전달·설정 상속은 포함하지 않는다.
 
-**적용 범위**: Spring `@Transactional`·`@Cacheable`·`@CacheEvict`·`@Async` 기본. 타 스택 동치 예:
-- Python: `@cached_property` (같은 인스턴스 내부 호출은 해당 없음), **Celery task** — task 를 함수로 직접 호출 시 queue 우회 (`task.delay()` 누락), **FastAPI** 의 `Depends` 는 핸들러에서만 해석 → 내부 함수가 `Depends` 대상 함수를 직접 호출하면 주입 우회
-- Node: **Nest** `@UseInterceptors`/`@UseGuards` 는 컨트롤러 진입점에서만 작동 — 서비스 내부 self-call 이면 미적용
-- Go: **gRPC interceptor** 는 transport 경계에서만 — 구조체 내부 메서드 self-call 이면 미적용
+**적용 범위**: Spring `@Transactional`·`@Cacheable`·`@CacheEvict`·`@Async` 기본. 타 스택은 동치 개념(진입점에서만 작동하는 데코레이터·인터셉터·가드·task 큐 호출)에 같은 기준을 적용한다.
 
 **N/A 선언**: 해당 스택에 "메서드 경유 프록시 어드바이스" 개념이 없으면 1b 는 N/A — 리뷰 본문에 "1b N/A: <스택 이유>" 1줄 기록 후 skip.
 
@@ -62,13 +59,6 @@
 | `evaluateAll()` 내부에서 `this.evaluate(id)` 호출 (evaluate 에 `@Transactional`) | 호출자(스케줄러·컨트롤러) 에서 주입된 프록시 빈 경유 직접 호출 |
 | 같은 클래스의 `@Cacheable` 메서드를 내부 helper 에서 호출 | 별도 빈으로 분리 |
 | `@Async` 메서드를 같은 빈에서 self-call | 호출 분기를 다른 빈으로 이동 |
-
-`AopContext.currentProxy()` 는 지양 — 테스트 이중성(프록시 의존 테스트)·AOP 컨텍스트 누수·Spring 공식 문서 비권장. 부득이 사용 시 PR 본문에 근거 명시 요구.
-
-**인접 프록시 미적용 패턴 주의** (self-invocation 외 리뷰어 자주 누락):
-- **private/final 메서드에 어드바이스** — CGLIB 프록시가 override 불가, 어드바이스 미적용. `public` + non-final 로 전환 필요
-- **`@PostConstruct` / 생성자 내부에서 어드바이스 메서드 호출** — 프록시 생성 **전** 호출이므로 어드바이스 미적용
-- **`@Configuration` 클래스 내 `@Bean` 메서드 self-call** — `@Bean` 의 싱글턴 보장은 프록시 경유 — proxyBeanMethods=false 면 깨짐
 
 > **8점 질문:** 같은 빈 내 `this.xxx()` 로 **어드바이스가 붙은** 메서드를 호출하는 곳이 있는가? (호출자에 어드바이스 여부 무관, **피호출자 기준**) → 있으면 정확성 ≤6
 
@@ -183,7 +173,7 @@
 | 동일 항목에 **상한이 복수 적중** (예: 1a 7 + 1b 6) | **가장 낮은 상한을 채택** |
 | 동일 항목에 **상한 + 감점 동시 적용** (예: 1a 7 + Think 위반 -1) | **감점을 먼저 적용한 뒤 상한으로 클램프** — `min(원점수 - 감점, 상한)` |
 
-**특수 규칙 (1a · 1b · Coding Principles · 5a 참고):** 상한형·감점형은 점수로 표현하며 **별도 FAIL 경로 없음**. 5a 는 참고형 — 점수를 만들지 않는다.
+**특수 규칙 (1a · 1b · Coding Principles · 회귀 테스트 · 5a 참고):** 상한형·감점형은 점수로 표현하며 **별도 FAIL 경로 없음**. 5a 는 참고형 — 점수를 만들지 않는다.
 
 | 서브섹션 | 유형 | 대상 항목 | 효과 |
 |----------|------|-----------|------|
@@ -191,10 +181,23 @@
 | 1b self-invocation 금지 | 상한형 | 1 정확성 | 피호출자 어드바이스 보유 + 같은 빈 `this.xxx()` 호출 1건 이상 → **최대 6점** |
 | 5a 파라미터 위변조 | 참고형 | — | 기본값 I · E·A 는 확정 조건 확인 시만. 판정표 적중 → `5a 참고:` 코멘트 (점수 무영향 — [`harness-trust-boundary.md`](harness-trust-boundary.md)) |
 | Coding Principles 위반 | 감점형 | 1 · 2 · 7 | Think 위반 → 1 정확성 -1, Simplicity 위반 → 2 설계 -1, Surgical 위반 → 7 유지보수성 -1 (CLAUDE.md `## Coding Principles` 참조) |
+| 영향 범위 회귀 테스트 누락 | 감점형 | 4 테스트 품질 | 변경이 영향을 주는 기존 동작의 회귀 테스트가 없음 → **-1** ([`harness-dev.md`](harness-dev.md) "테스트 규칙") |
 
 **재시도:** 미통과 → Dev Agent 재투입 (**최대 5회** — [9] 단계 한정, **코드+인프라 공통 카운터, 사이클 단위 소비**). **5회 미달 시 자동 중단 + 사용자 결정 요청** (강행/재설계/중단). 임계 완화 금지 — SSOT: [`harness-absolute-rules.md`](harness-absolute-rules.md) "재시도 한도".
 
 > **5회는 잠정값** (관측 데이터 없이 채택). **4회 이상 소진 사례 3건 누적 시 적정성 재검토** — 소진 발생 시 회고[12] 또는 해당 PR 에서 회차·사유를 `docs/research/` 에 1줄 기록. 기록 없이 추가 완화 금지.
+
+### [9] 수정 후 재검증 (SSOT)
+
+[9] 사이클에서 코드를 고친 뒤 무엇을 다시 확인하는지는 수정의 성격으로 가른다.
+
+| 수정 성격 | 재검증 |
+|----------|--------|
+| 동작·출력·분기·결정이 바뀜 (로직 수정 등) | [9] 통과 후 **테스트 + 빌드 + 영향받는 QA 항목** 1회 재실행 ([`harness-qa.md`](harness-qa.md)) |
+| 문서·주석·리네이밍·문구만 바뀜 | 테스트 + 빌드만. **QA 대상 아님** |
+
+- 사이클마다 QA 를 다시 돌리지 않는다 — [9] 통과 후 1회
+- 재실행이 실패하면 [8] QA 실패 플로우(수정 → QA 재실행, 3회)로 처리한다. 그 수정이 다시 동작을 바꾸면 [`harness-absolute-rules.md`](harness-absolute-rules.md) "리뷰 지적 반영 검증" ③ 을 적용한다
 
 ### 지적 심각도 (SSOT)
 

@@ -1,16 +1,5 @@
 {
   "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash(git push *)",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "echo 'README_CHECK_REQUIRED: push 전 README.md 검증을 수행하세요. 5항목(프로젝트 개요, 디렉토리 구조, 설치/실행 방법, 기능 목록, 기술 스택) 각 10점 만점, 평균 8.0 이상 통과. 미달 시 README 수정 후 재검증(최대 3회). 3회 실패 시 사용자에게 강제 push 여부 확인.'"
-          }
-        ]
-      }
-    ],
     "PostToolUse": [
       {
         "matcher": "Write",
@@ -174,6 +163,10 @@
       "Bash(git commit * && git push *)",
       "Bash(cd * && npm *)",
       "Bash(cd * && git *)"
+    ],
+    "deny": [
+      "Bash(gh pr merge*--admin*)",
+      "Bash(gh pr merge*--auto*)"
     ]
   }
 }

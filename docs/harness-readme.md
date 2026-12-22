@@ -68,18 +68,11 @@
 | 업데이트 | 기능 변경 시 README도 함께 업데이트 (PR 리뷰 시 체크) |
 | 커맨드 검증 | README의 모든 커맨드는 실제 실행 가능해야 함 |
 | 구조 일관성 | 같은 유형의 프로젝트는 같은 템플릿 구조 사용 |
-| **push 전 검증** | **모든 push 전 README 검증 필수** → [`harness-ship.md`](harness-ship.md) 참조 |
+| push 전 확인 | push 전 README 가 이번 변경과 어긋나지 않는지 확인 → [`harness-ship.md`](harness-ship.md) 참조 |
 
-## Push 전 README 검증
+## Push 전 README 확인
 
-`rp-ship` 절차 중 push 직전 자동 실행. 상세 기준은 [`harness-ship.md`](harness-ship.md) 참조.
-
-| 항목 | 기준 |
-|------|------|
-| 검증 항목 | 프로젝트 개요, 디렉토리 구조, 설치/실행, 기능 목록, 기술 스택 (5항목) |
-| 통과 기준 | 평균 8.0/10 이상 |
-| 실패 시 | README 수정 → 재검증 (최대 3회) → 사용자 판단 위임 |
-| **⛔ 절대 규칙** | **검증 미통과 시 push 차단** |
+`rp-ship` 절차 중 push 직전에 수행한다. README 가 이번 변경(구조·명령·기능·기술 스택)과 어긋나면 수정한 뒤 push 한다. 정책: [`harness-ship.md`](harness-ship.md) "푸시 전 README 확인".
 
 ## 실전 팁
 

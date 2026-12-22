@@ -13,3 +13,10 @@ docs/security/recipients.local.md
 .env
 *.env
 !*.env.enc
+
+# 로컬 잔여물 (worktrees·data 는 하네스 루트 한정)
+/worktrees/
+/data/
+.DS_Store
+.rp-deck.json
+package-lock.json

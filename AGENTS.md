@@ -47,9 +47,11 @@
 하네스 규칙에 영향이 있는 변경 전 아래 문서를 확인한다.
 
 - [`CLAUDE.md`](./CLAUDE.md)
+- [`docs/harness-absolute-rules.md`](./docs/harness-absolute-rules.md)
 - [`docs/harness-workflow.md`](./docs/harness-workflow.md)
 - [`docs/harness-prd.md`](./docs/harness-prd.md)
 - [`docs/harness-dev.md`](./docs/harness-dev.md)
+- [`docs/harness-qa.md`](./docs/harness-qa.md)
 - [`docs/harness-code-review.md`](./docs/harness-code-review.md)
 - [`docs/harness-infra-review.md`](./docs/harness-infra-review.md)
 - [`docs/harness-trust-boundary.md`](./docs/harness-trust-boundary.md)
@@ -68,10 +70,10 @@ Claude 전용 요소는 Codex에서 아래처럼 해석한다.
 
 | Claude 요소 | Codex 해석 |
 |---|---|
-| `/rp-workflow`, `/rp-amend` | 문서화된 단계 순서를 수동으로 따른다 |
+| `/rp-*` 슬래시 명령 | `.codex/skills/rp-*/SKILL.md` 스킬로 실행 (원본: `docs/skills/rp-*.md`) |
 | Agent tool subagent review | `spawn_agent` 서브에이전트로 독립 채점 (메인 셀프 채점 금지) |
 | `[7]` 병렬 개발 서브에이전트 | `spawn_agent` 최대 2인(비충돌 `Wave`·임시 워크트리 격리, 불가 시 순차 fallback) |
-| `.claude` hooks | 참고 동작으로만 취급한다 |
+| `.claude` hooks / push 전 README 확인 | `.claude` 훅은 참고 동작으로만 취급한다. push 전 README 확인은 `rp-ship` 절차 2번에서 수행 |
 
 실제로 실행하지 않은 Claude 전용 명령은 실행했다고 기록하지 않는다.
 
@@ -115,12 +117,13 @@ Codex가 주 작성자이고 메인 런타임이 Codex CLI인 경우:
 4. 구현한다.
 5. 변경 성격에 맞는 테스트와 QA 증거를 남긴다.
 6. Code review와 Infra review를 **병렬로 동시 발사**한다 (코드 축 점수 + 인프라 축 BLOCK 0건·미해결 ASK 0건 AND 결합). 인프라 축은 콘텐츠·메타 변경 시 정당한 skip.
-7. Ship 관련 작업 전에 결과를 보고한다.
+7. 산출물 보고 후 `rp-ship`으로 커밋·PR·CI·자동 머지·배포를 진행한다.
 
 하네스 메타 변경은 단축 경로를 허용한다.
-- `init`, `specify`, `task`, `dev` 생략 가능
-- [8] 메타 QA 필수 ([`docs/harness-qa.md`](./docs/harness-qa.md) "하네스 메타" 행), [9] 인프라 축 skip
-- `docs/prd/[feature]/prd.md` 간소 PRD 필수 (frontmatter `**유형:** 하네스 메타 변경` + 4섹션)
+- 대상: `docs/`·`CLAUDE.md`·`AGENTS.md`·`GEMINI.md`·스킬·`scripts/`·`.codex/`·`.agents/`·`.claude/settings.json`
+- `init`, `specify`, `task`, `dev` 생략 가능 (feat 브랜치 작업 필수, `main` 직접 수정 금지)
+- `docs/prd/[feature]/prd.md` 간소 PRD 필수 (`**유형:** 하네스 메타 변경` 줄 + 4섹션)
+- `[4] ∥ [5]` + `[8]` 메타 QA([`docs/harness-qa.md`](./docs/harness-qa.md) "하네스 메타" 행) + `[9-코드]`(인프라 축 skip) + `rp-ship`
 - 리뷰 결과는 PRD 본문에 반영, 별도 증거 파일 생성 금지
 
 Codex-Lead Mode에서도 단계 구조를 유지한다.
@@ -132,17 +135,17 @@ Codex-Lead Mode에서도 단계 구조를 유지한다.
 
 리뷰 단계 진입 시 `spawn_agent` 서브에이전트 호출은 단계 자동 실행이다. 별도 사용자 확인 지점을 추가하지 않는다.
 
-Full flow에서는 같은 모델만 사용 가능하다는 이유로 plan review와 engineering review를 합치지 않는다. 단, [`docs/harness-workflow.md`](./docs/harness-workflow.md) Lite 판별을 통과한 핫픽스는 SSOT 예외에 따라 통합 plan/engineering 리뷰 1회를 적용한다.
+Full flow에서는 같은 모델만 사용 가능하다는 이유로 plan review와 engineering review를 합치지 않는다. 단, [`docs/harness-workflow.md`](./docs/harness-workflow.md) Lite 판별을 통과한 핫픽스는 SSOT 예외에 따라 간소 PRD + 통합 리뷰 1회(무점수 3항목)를 적용한다.
 
 ## 리뷰 산출물
 
 진입 런타임 서브에이전트의 리뷰 결과는 **PRD 본문에 반영**한다. 별도 증거 파일(`review-claude-*.md`, `review-codex-*.md`)을 작성·저장하지 않는다.
 
 - 리뷰 지적은 응답 텍스트로만 메인 에이전트에 전달
-- Critical/High/Medium 지적은 PRD(또는 코드) 본문 갱신으로만 흔적을 남김 (심각도 기준: [`docs/harness-code-review.md`](./docs/harness-code-review.md) "지적 심각도")
+- 모든 심각도 지적은 PRD(또는 코드) 본문 갱신으로만 흔적을 남김 (심각도 기준: [`docs/harness-code-review.md`](./docs/harness-code-review.md) "지적 심각도")
 - 회차 추적·점수표 보존·Codex 원문 저장 모두 폐기
 
-Codex-Lead Full flow에서도 plan/eng/code/infra 네 리뷰 축은 서로 다른 관점의 판정임을 유지하되, 산출물은 PRD 또는 코드 본문 갱신 자체로 흡수된다. Lite는 SSOT 통합 plan/engineering 리뷰 예외를 따른다.
+Codex-Lead Full flow에서도 plan/eng/code/infra 네 리뷰 축은 서로 다른 관점의 판정임을 유지하되, 산출물은 PRD 또는 코드 본문 갱신 자체로 흡수된다. Lite는 SSOT 통합 리뷰 예외를 따른다.
 
 ## 리뷰 기준
 
@@ -166,12 +169,16 @@ Codex-Lead Mode의 리뷰 결과에는 독립성을 명시한다.
 아래는 예외 없이 지킨다 (하네스 자체 변경도 메타 단축 경로로만 진행 — SSOT [`docs/harness-absolute-rules.md`](./docs/harness-absolute-rules.md)).
 
 - 동작 변경은 문서 우선
-- QA와 code review는 생략 불가
+- QA·code review·infra review는 생략 불가 (인프라 축 정당한 skip 제외)
 - 모든 심각도 finding은 다음 단계 전 반영 (PRD/코드 본문에 흡수). 단 [9] 재시도 한도 소진 회차의 Low 는 미처리 후 진행, 산출물 보고에 표로 기록 (심각도 기준: [`docs/harness-code-review.md`](./docs/harness-code-review.md) "지적 심각도")
 - 리뷰 결과는 별도 증거 파일이 아닌 PRD 본문 자체에 반영
 - 테스트 통과를 QA 대체로 기록하지 않음
 - 실제 수행하지 않은 CI, PR, deploy, ship 단계를 완료로 기록하지 않음
-- "리뷰 3"을 같은 관점의 반복 채점으로 재정의하지 않음
+- `main` 직접 수정 금지 · 수동 `git`/`gh`로 `rp-ship` 우회 금지
+- CI 동기 검증 전 `gh pr merge` 호출 및 `--auto`/`--admin`/`--no-verify` 전면 금지
+- 인프라 재기동(colima·k3s·노드 reboot 등) 무허가 실행 금지
+- auto-memory 시스템 사용 금지
+- 민감 정보 기재 및 하네스 문서 내 서브레포 내부 파일 직접 링크 금지
 - DB `DROP`·`DELETE FROM`·`TRUNCATE` 실행 금지 → [`docs/harness-absolute-rules.md`](./docs/harness-absolute-rules.md) §DB 파괴적 작업 금지
 
 ## 응답 언어
@@ -180,7 +187,7 @@ Codex-Lead Mode의 리뷰 결과에는 독립성을 명시한다.
 
 ## 질문 절차
 
-[`CLAUDE.md`](./CLAUDE.md) "Interaction" 을 따른다 — **추론 우선**(유추 가능 항목은 가정 명시, 유추 불가 결정만 질문, 최소 개수 없음), 1개씩 대화형, 객관식 4개 + 추천 점수(**0.1점 단위**, 임계값 이상 단독 1위면 **자동 선택** + 1줄 통지 + PRD `자동 선택(점수):` 표기; 사용자 요청 상충 선택지는 감점·`⚠ 요청 상충` 표기·자동 선택 제외 — 수치는 CLAUDE.md SSOT), **추천 점수 내림차순 정렬(★ 추천이 1번, 요청 상충 예외는 CLAUDE.md)**, 주관식은 마지막 번호.
+[`CLAUDE.md`](./CLAUDE.md) "Interaction" 을 따른다 — **추론 우선**(유추 가능 항목은 가정 명시, 유추 불가 결정만 질문, 최소 개수 없음), 1개씩 대화형, 객관식 4개 + 추천 점수(**0.1점 단위**, 임계값 이상 단독 1위면 **자동 선택** + 1줄 통지 + PRD `자동 선택(점수):` 표기; 임계값 미달이면 근거 추가 수집 후 **재채점**해 재채점 임계값 이상이면 자동 선택; 사용자 요청 상충 선택지는 감점·`⚠ 요청 상충` 표기·자동 선택 제외 — 수치는 CLAUDE.md SSOT), **추천 점수 내림차순 정렬(★ 추천이 1번, 요청 상충 예외는 CLAUDE.md)**, 주관식은 마지막 번호.
 
 ## 문서 스타일
 

@@ -46,8 +46,9 @@ origin/[base]                        ← 베이스 (develop→main→master 순 
 
 | 항목 | 내용 | 템플릿 |
 |------|------|--------|
-| 브랜치 프로텍션 | main 직접 push 금지, PR 필수 | `gh api` 설정 |
-| PR CI | 빌드 + 테스트 자동 실행, 실패 시 머지 차단 | [`templates/ci-pr.yml`](templates/ci-pr.yml) |
+| 원격 저장소 | `origin` 과 초기 base 브랜치 확보. 없으면 사용자에게 1회 질문(주소 제공 / 신규 생성) — 자동 생성 금지 | `rp-init` |
+| 브랜치 프로텍션 | `main`·`master`·`develop` 직접 push 금지, PR 필수, CI 필수 체크(체크 이름 = CI job 이름, 템플릿은 `build`). **CI 를 적용한 레포에만** 필수 체크를 건다 | `gh api` 설정 |
+| PR CI | 빌드 + 테스트 자동 실행, 실패 시 머지 차단. 코드 프로젝트에 적용(콘텐츠 프로젝트 제외) | [`templates/ci-pr.yml`](templates/ci-pr.yml) |
 | 시크릿 스캔 | GitHub 기본 secret scanning + push protection | 레포 Settings |
 | 머지 조건 | CI 전체 통과 필수 | 브랜치 프로텍션에 포함 |
 
@@ -89,7 +90,7 @@ origin/[base]                        ← 베이스 (develop→main→master 순 
 
 ## 스펙 변경 시 플로우
 
-기능 추가/변경/삭제 요청 시: 질문으로 구체화 → PRD 업데이트 → 기획리뷰 → 엔지니어링리뷰 → 코드 작업
+기능 추가/변경/삭제 요청 시: 질문으로 구체화 → PRD 업데이트 → 기획리뷰 ∥ 엔지니어링리뷰(병렬) → 코드 작업
 
 **원칙:** 코드보다 문서가 먼저. 문서 없이 코드 수정 금지.
 **리뷰 범위:** 전체 PRD가 아닌 변경된 부분에 한해서 수행.
@@ -150,7 +151,8 @@ origin/[base]                        ← 베이스 (develop→main→master 순 
 - 비즈니스 로직·DB 접근 중심으로 작성 (trivial 코드 제외)
 - 프론트엔드는 빌드 통과 + 컴포넌트 렌더링 테스트 필수
 - 테스트 실패 시 새 개발 서브에이전트 자동 수정 (최대 3회)
-- pre-commit/pre-push 훅이 테스트 미통과 시 커밋·푸시 차단
+- 테스트 미통과 상태로 커밋·푸시하지 않는다 — 메인이 테스트·빌드를 직접 실행해 확인하고, PR 에서는 CI 가 차단한다
+- **변경 영향 범위 회귀 테스트 필수** — 변경으로 영향받는 기존 동작(호출처·재사용 모듈·인접 분기)에 회귀 테스트를 추가한다. 누락 시 [9] 감점 ([`harness-code-review.md`](harness-code-review.md) "특수 규칙")
 
 **각 태스크 완료 시 필수 체크:**
 - [ ] 소유 경로 외·`docs/tasks.md` 무단 변경 0건 (병렬 `Wave`)
@@ -181,5 +183,6 @@ origin/[base]                        ← 베이스 (develop→main→master 순 
 |------|----------|
 | QA + 콘텐츠 검수 | [`harness-qa.md`](harness-qa.md) |
 | 코드 리뷰 (7항목) | [`harness-code-review.md`](harness-code-review.md) |
+| 인프라 리뷰 (코드 리뷰와 병렬) | [`harness-infra-review.md`](harness-infra-review.md) |
 | 산출물 보고 + 배포 | [`harness-ship.md`](harness-ship.md) |
 | README 규칙 | [`harness-readme.md`](harness-readme.md) |
