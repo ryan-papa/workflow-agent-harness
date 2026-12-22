@@ -175,7 +175,9 @@ Codex-Lead Mode의 리뷰 결과에는 독립성을 명시한다.
 - 테스트 통과를 QA 대체로 기록하지 않음
 - 실제 수행하지 않은 CI, PR, deploy, ship 단계를 완료로 기록하지 않음
 - `main` 직접 수정 금지 · 수동 `git`/`gh`로 `rp-ship` 우회 금지
-- CI 동기 검증 전 `gh pr merge` 호출 및 `--auto`/`--admin`/`--no-verify` 전면 금지
+- `gh pr merge` 직접 호출 금지 — 머지는 `scripts/ship-guard.py merge` 만 실행 (`--auto`/`--admin`/`--no-verify`·`gh api` 머지·셸 래핑 전면 금지)
+- github.com 저장소만 머지 — 그 외 호스트는 사용자가 요청해도 머지 금지, "머지할까요?" 질문도 금지 (PR URL 보고 후 종료)
+- 커밋·푸시 직전 `scripts/secret-scan.py` 통과 필수
 - 인프라 재기동(colima·k3s·노드 reboot 등) 무허가 실행 금지
 - auto-memory 시스템 사용 금지
 - 민감 정보 기재 및 하네스 문서 내 서브레포 내부 파일 직접 링크 금지

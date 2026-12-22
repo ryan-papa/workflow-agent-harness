@@ -113,7 +113,9 @@ workflow-agent-harness/
 ├── scripts/
 │   ├── sync-skills.py         # Codex · Antigravity 스킬 공통 동기화 엔진
 │   ├── sync-codex-skills.py   # Codex 호환 래퍼
-│   └── token-usage.py         # 단계별 토큰 1줄 출력 (Claude · Codex · Antigravity)
+│   ├── token-usage.py         # 단계별 토큰 1줄 출력 (Claude · Codex · Antigravity)
+│   ├── secret-scan.py         # 푸시 전 민감 정보 스캔 (rp-ship)
+│   └── ship-guard.py          # 자동 머지 가드 + 머지 실행 (github.com 전용)
 ├── AGENTS.md                  # Codex용 하네스 어댑터
 ├── GEMINI.md                  # Antigravity용 하네스 어댑터
 ├── DB-GUIDE.md                # DB 연결 가이드 (절대 규칙은 SSOT §DB 파괴적 작업 금지)
@@ -153,7 +155,7 @@ workflow-agent-harness/
 **오케스트레이터:**
 - `rp-workflow` — 신규 프로젝트·기능 (init부터 전 단계)
 - `rp-amend` — 기존 프로젝트 기능 수정·추가 (init 스킵, Lite 판별 후 Full amend 또는 핫픽스 경량 트랙)
-**자동 진입:** 모든 단계 완료 시 다음 단계 자동 진입. 사용자 확인 없이 즉시 진행. 커밋·PR·**머지(자동 머지 가드 3종 AND 동기 검증 통과 시)까지 자동**. ⛔ `gh pr merge --auto` 어떤 형태로도 호출 금지 — 가드 통과는 `gh pr checks --watch` + exit 0 + pending/queued/in_progress/fail 0건 동기 검증 후 `gh pr merge --merge` 명시 실행. 배포[11] 완료 후 회고[12]는 **사용자 명령 시에만 실행** (자동 진입 없음).
+**자동 진입:** 모든 단계 완료 시 다음 단계 자동 진입. 사용자 확인 없이 즉시 진행. 커밋·PR·**머지(자동 머지 가드 3종 AND 동기 검증 통과 시)까지 자동**. ⛔ `gh pr merge` 직접 호출 금지 — 머지는 `scripts/ship-guard.py merge` 가 판정 통과 직후 실행하며 **github.com 저장소만** 지원한다. 배포[11] 완료 후 회고[12]는 **사용자 명령 시에만 실행** (자동 진입 없음).
 - 구체화 완료 → PRD 작성 자동 진입 (확인 질문 금지)
 - PRD 완료 → 기획 리뷰 자동 진입
 - 각 단계 완료 시 "다음 단계로 갈까요?" 질문 금지 — 바로 진행
@@ -165,7 +167,8 @@ workflow-agent-harness/
 **스킬 동기화 (Codex · Antigravity):** `docs/skills/rp-*.md`가 원본이다. 변경 후 `.claude/commands/` 심링크와 `.codex/skills/rp-*/SKILL.md`·`.agents/skills/rp-*/SKILL.md` 변환본을 함께 갱신한다. 수동 동기화는 `python3 scripts/sync-skills.py --sync-claude-links`(신규 스킬의 `.claude/commands/` 심링크 생성 포함), 변환본 검증은 `python3 scripts/sync-skills.py --check`(`.codex/skills/`·`.agents/skills/` 대상, 동기화와 분리 실행), 글로벌 설치는 `python3 scripts/sync-skills.py --install-user`. Codex 변환본 단독 호환 래퍼는 `scripts/sync-codex-skills.py`(옵션은 `--check`·`--install-user`만 지원).
 
 **⛔ 하네스 절대 규칙:** [`docs/harness-absolute-rules.md`](docs/harness-absolute-rules.md) (SSOT, 예외 없음)
-- **⛔ CI 통과 전 `gh pr merge` 호출 자체 금지** — 가드 (a) 3단계(`gh pr checks --watch` + 재호출 exit 0 + pending/queued/in_progress/fail 0건) 모두 통과 전 머지 명령 실행 금지. `--auto`/`--admin`/`--no-verify` 전면 금지. 위반 시 즉시 revert + 배포 취소 + 회고 노트 의무. 상세: SSOT §배포·머지·브랜치 + [`harness-ship.md`](docs/harness-ship.md) §CI 정책
+- **⛔ `gh pr merge` 직접 호출 금지 · 머지는 가드 스크립트만** — `scripts/ship-guard.py merge` 가 호스트·PR 상태·mergeable·CI 를 통과한 직후 머지한다. `--auto`/`--admin`/`--no-verify`·`gh api` 머지·셸 래핑 전면 금지. 위반 시 즉시 revert + 배포 취소 + 회고 노트 의무. 상세: SSOT §배포·머지·브랜치 + [`harness-ship.md`](docs/harness-ship.md) §CI 정책
+- **⛔ github.com 전용 머지** — 그 외 호스트는 어떤 경우에도 머지하지 않는다. 사용자가 요청해도 금지, "머지할까요?" 질문도 금지. PR URL 보고 후 종료
 - **⛔ `main` 직접 수정 금지 · `rp-ship` 경유 필수** — 하네스 문서·스킬·설정은 feat 브랜치에서 수정하고, 커밋·PR·머지·배포는 수동 `git`/`gh` 우회 없이 `rp-ship` 스킬로 진행. 상세: SSOT §배포·머지·브랜치
 - **⛔ 인프라 재기동(colima·k3s·노드 reboot 등)은 사용자 명시 허락 필수** — 상세: SSOT §인프라 재기동·다운타임 작업 + 레포별 정책 (`repositories/mac-mini-infra/CLAUDE.md` §⛔ 인프라 재기동 결정)
 - **⛔ DB 파괴적 작업 금지** — `DROP`·`DELETE FROM`·`TRUNCATE` 실행 금지, `DROP COLUMN` 은 관리자 승인 필수. Bash·MCP DB 도구(`pg_query` 등) 전 경로 적용. 상세: SSOT §DB 파괴적 작업 금지

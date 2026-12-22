@@ -168,7 +168,9 @@ Meta 또는 PRD review는 관련 하네스 문서를 기준으로 교차 정합�
 - 모든 심각도 finding은 다음 단계 전 반영 (PRD·코드 본문에 흡수). 단 `[9]` 재시도 한도 소진 회차의 Low는 미처리 후 진행, 산출물 보고에 표로 기록
 - 리뷰 결과는 별도 증거 파일·artifact가 아닌 PRD·코드 본문 자체에 반영
 - `main` 직접 수정 금지 · 수동 `git`/`gh`로 `rp-ship` 우회 금지
-- CI 동기 검증 전 `gh pr merge` 호출 및 `--auto`/`--admin`/`--no-verify` 전면 금지
+- `gh pr merge` 직접 호출 금지 — 머지는 `scripts/ship-guard.py merge` 만 실행 (`--auto`/`--admin`/`--no-verify`·`gh api` 머지·셸 래핑 전면 금지)
+- github.com 저장소만 머지 — 그 외 호스트는 사용자가 요청해도 머지 금지, "머지할까요?" 질문도 금지 (PR URL 보고 후 종료)
+- 커밋·푸시 직전 `scripts/secret-scan.py` 통과 필수
 - 실제 수행하지 않은 CI, PR, deploy, ship 단계를 완료로 기록 금지
 - DB `DROP`·`DELETE FROM`·`TRUNCATE` 실행 금지 → [`docs/harness-absolute-rules.md`](./docs/harness-absolute-rules.md) §DB 파괴적 작업 금지
 - 인프라 재기동(colima·k3s·노드 reboot 등) 무허가 실행 금지

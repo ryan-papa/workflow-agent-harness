@@ -1,5 +1,5 @@
 ---
-description: '[3] PRD 작성. 일반 기능은 Full PRD, 하네스 메타 변경은 간소 PRD 자동 분기'
+description: '[3] PRD 작성. 일반 기능은 Full PRD, 하네스 메타 변경·Lite 는 간소 PRD 자동 분기'
 argument-hint: '[기능·변경 컨텍스트]'
 ---
 
@@ -58,12 +58,12 @@ PRD(Product Requirements Document) 작성.
 ## 완료 조건
 
 - PRD 파일 생성 완료
-- 기능 요구사항 F-XX 전체 작성
-- 기획 리뷰 진입 가능 상태
+- Full PRD: 기능 요구사항 F-XX 전체 작성, 기획 리뷰 진입 가능 상태
+- 간소 PRD(메타·Lite): 4섹션 작성
 
 ## ▶ 자동 전환
 
-완료 즉시 `✓ [3] PRD 작성 완료` 출력 후 **`/rp-plan-review` 자동 진입** (`docs/skills/` 전용 메타 예외 — 변경 범위가 `docs/skills/` + `.codex/skills/`·`.agents/skills/` 동기화분으로 한정될 때 (해당 변경의 PRD 산출물 `docs/prd/[feature]/prd.md` 는 판정에서 무시 — 포함돼도 예외 유지): [4]·[5] 스킵 → `/rp-qa` — [`../harness-absolute-rules.md`](../harness-absolute-rules.md) "단축 경로·예외").
+완료 즉시 `✓ [3] PRD 작성 완료` 출력 후 **`/rp-plan-review` 자동 진입** (`docs/skills/` 전용 메타 예외 — 변경 범위가 `docs/skills/` + `.codex/skills/`·`.agents/skills/` 동기화분으로 한정될 때 (해당 변경의 PRD 산출물 `docs/prd/[feature]/prd.md` 는 판정에서 무시 — 포함돼도 예외 유지): [4]·[5] 스킵 → `/rp-qa` — [`../harness-absolute-rules.md`](../harness-absolute-rules.md) "단축 경로·예외"). **Lite 트랙은 [4]·[5] 에 진입하지 않고 `rp-amend` 의 Lite 통합 리뷰로 복귀**한다 ([`rp-amend.md`](rp-amend.md) "Lite 통합 리뷰").
 
 → PRD 상세: [`../harness-prd.md`](../harness-prd.md)
 → 템플릿: [`../prd-template.md`](../prd-template.md)
