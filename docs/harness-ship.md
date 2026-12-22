@@ -29,7 +29,7 @@ QA + 코드리뷰 + 인프라 리뷰(또는 콘텐츠 검수) 통과 후 사용�
 | **동일 브랜치 재작업** | 기존 PR이 MERGED/CLOSED면 **신규 PR 생성** (OPEN PR만 재사용) |
 | **⛔ 머지는 가드 스크립트만 실행** | 에이전트는 `gh pr merge` 를 직접 호출하지 않는다. `scripts/ship-guard.py merge` 가 판정 통과 직후 머지한다. 위반 시 즉시 revert + 배포 취소 + 회고 노트 의무 |
 | **⛔ github.com 전용 머지** | 그 외 호스트는 어떤 경우에도 머지하지 않는다(사용자 요청·확인 질문 포함 금지). PR URL 보고 후 종료 |
-| 민감 정보 스캔 | 커밋 직전·매 푸시 직전 `scripts/secret-scan.py` 실행. 히트·오류 시 중단. 상세: [`skills/rp-ship.md`](skills/rp-ship.md) "민감 정보 스캔" |
+| 민감 정보 확인 | 커밋 직전·매 푸시 직전, PR 본문 파일은 `gh pr create`·`gh pr edit` 직전에 에이전트가 직접 확인. 발견 시 중단. 상세: [`skills/rp-ship.md`](skills/rp-ship.md) "민감 정보 확인" |
 | **⛔ `gh pr merge --auto` 전면 금지** | 단독·옵션 조합 무관. `Free plan` + `private repo` 등 branch protection 인프라 결손 환경에서 즉시 머지 fallback → 가드 무력화. SSOT 가 유일한 가드 |
 
 > ⛔ CI 통과 전 머지 금지 · `gh pr merge` 직접 호출 금지 · github.com 전용 · `--admin`/`--no-verify`/`--auto` 우회 금지 · 자동 머지 가드 3종 AND · PR base 자동 감지(fail-closed) · 위반 시 즉시 revert + 회고 의무 → 본문은 [`harness-absolute-rules.md`](harness-absolute-rules.md) SSOT 참조

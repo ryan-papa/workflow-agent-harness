@@ -170,7 +170,7 @@ Meta 또는 PRD review는 관련 하네스 문서를 기준으로 교차 정합�
 - `main` 직접 수정 금지 · 수동 `git`/`gh`로 `rp-ship` 우회 금지
 - `gh pr merge` 직접 호출 금지 — 머지는 `scripts/ship-guard.py merge` 만 실행 (`--auto`/`--admin`/`--no-verify`·`gh api` 머지·셸 래핑 전면 금지)
 - github.com 저장소만 머지 — 그 외 호스트는 사용자가 요청해도 머지 금지, "머지할까요?" 질문도 금지 (PR URL 보고 후 종료)
-- 커밋·푸시 직전 `scripts/secret-scan.py` 통과 필수
+- 커밋·푸시 직전 민감 정보 확인 필수 (`rp-ship` "민감 정보 확인")
 - 실제 수행하지 않은 CI, PR, deploy, ship 단계를 완료로 기록 금지
 - DB `DROP`·`DELETE FROM`·`TRUNCATE` 실행 금지 → [`docs/harness-absolute-rules.md`](./docs/harness-absolute-rules.md) §DB 파괴적 작업 금지
 - 인프라 재기동(colima·k3s·노드 reboot 등) 무허가 실행 금지

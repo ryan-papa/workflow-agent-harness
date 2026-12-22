@@ -109,7 +109,7 @@
 - **⛔ 리뷰 통과 후 ship 확인 질문 금지**: [9] 코드·인프라 **양축** 통과 시 `rp-ship`(커밋→PR→자동머지) **자동 진입**. "진행할까요?"·"ship 할까요?"·"신중히 멈출까요?" 등 확인 질문 금지 (하네스 메타 변경·머지 가드 규칙 자체 변경 포함 — 변경이 위험해 보여도 동일). 사용자 결정 요청은 자동 머지 가드 실패·재시도 한도 도달·fail-closed 등 **명시된 중단 조건에서만**. 비상 정지는 `RP_SHIP_MANUAL=1` 환경변수로만
 - **⛔ 머지는 가드 스크립트만 실행** (예외 없음): 에이전트는 `gh pr merge` 를 직접 호출하지 않는다. 머지는 `scripts/ship-guard.py merge` 가 호스트 → PR 상태·base → mergeable → CI(모든 체크 통과까지 대기) → 재확인을 통과한 직후 같은 프로세스에서 실행한다. `--auto`·`--admin`·`--no-verify`, `gh api` 머지 엔드포인트, 셸로 감싼 호출 전부 금지. 워크플로우 부재(0건) 시 CI 조건은 **통과로 취급**한다 — 사용자 질문·통지 없이 진행. 절차·차단 코드: [`skills/rp-ship.md`](skills/rp-ship.md) "자동 머지 (가드 스크립트)"
 - **⛔ github.com 전용 머지** (예외 없음): 저장소 호스트가 `github.com` 일 때만 머지한다. 그 외 호스트·판정 불가면 에이전트는 어떤 경로로도 머지하지 않는다 — 사용자가 머지를 요청해도, `RP_SHIP_MANUAL=1` 승인 경로에서도 금지. "머지할까요?" 등 확인 질문도 금지. PR URL 을 보고하고 끝낸다
-- **민감 정보 스캔**: 커밋 직전·매 푸시 직전 `scripts/secret-scan.py` 통과 필수. 히트·오류 시 커밋·푸시 중단. `.secret-scan-allow` 항목은 사용자 승인 없이 추가 금지. 상세: [`skills/rp-ship.md`](skills/rp-ship.md) "민감 정보 스캔"
+- **민감 정보 확인**: 커밋 직전·매 푸시 직전, PR 본문 파일은 `gh pr create`·`gh pr edit` 직전에 에이전트가 변경 내용을 직접 확인한다(grep 은 후보 추출용, 판정은 문맥을 읽고). 실제 민감 정보 발견 시 커밋·푸시 중단. 상세: [`skills/rp-ship.md`](skills/rp-ship.md) "민감 정보 확인"
 - **컨플릭트 자동 해소**: 가드가 `CONFLICT` 로 차단하면 아래 경계 안에서 해소한다. 상세: [`skills/rp-ship.md`](skills/rp-ship.md) "컨플릭트 자동 해소"
   - `UNKNOWN`(GitHub 비동기 계산 중)이면 가드가 재조회 후 확정. 계속 `UNKNOWN`이면 fail-closed (중단 + 사용자 보고)
   - `CONFLICTING` 확정 시 작업자가 `git merge origin/<base>` 로 head 에 베이스를 머지해 해소 → 재푸시. **force-push 금지**(merge 방식 고정, rebase 금지)
